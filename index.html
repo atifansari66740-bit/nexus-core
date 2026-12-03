@@ -121,15 +121,14 @@
       background-color: #080b12;
     }
 
-    /* =====================================================
+        /* =====================================================
        ACCESSIBILITY: GLOBAL FOCUS & REDUCED MOTION PATCH
        ===================================================== */
-    :focus:not(:focus-visible) {
-      outline: none !important;
-      box-shadow: none !important;
+    :focus {
+      outline: none;
     }
 
-    :where(
+    body.keyboard-navigation :where(
       button,
       a,
       input,
@@ -147,14 +146,14 @@
       border-radius: 8px;
     }
 
-    tr[tabindex="0"]:focus-visible {
+    body.keyboard-navigation tr[tabindex="0"]:focus-visible {
       outline: 2px solid #53e5c2 !important;
       outline-offset: -2px !important;
       box-shadow: inset 0 0 0 2px rgba(83, 229, 194, 0.2) !important;
       border-radius: 0 !important;
     }
 
-    .toggle-checkbox:focus-visible + .toggle-label {
+    body.keyboard-navigation .toggle-checkbox:focus-visible + .toggle-label {
       outline: 2px solid #53e5c2 !important;
       outline-offset: 2px !important;
       box-shadow: 0 0 0 4px rgba(83, 229, 194, 0.16) !important;
@@ -173,6 +172,7 @@
         scroll-behavior: auto !important;
       }
     }
+
 
   </style>
 </head>
@@ -2272,6 +2272,15 @@
       // -------------------------------------------------------------------
       // 10. ACCESSIBILITY PATCH (NAVIGATION, MODALS, FOCUS & MOTION)
       // -------------------------------------------------------------------
+
+      // Keyboard vs Touch/Mouse detection (no thick border on tap/click)
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') document.body.classList.add('keyboard-navigation');
+      });
+      document.addEventListener('pointerdown', () => {
+        document.body.classList.remove('keyboard-navigation');
+      });
+            
       const prefersReducedMotion = () =>
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
