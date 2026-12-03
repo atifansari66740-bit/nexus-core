@@ -120,6 +120,60 @@
       transform: translateX(20px);
       background-color: #080b12;
     }
+
+    /* =====================================================
+       ACCESSIBILITY: GLOBAL FOCUS & REDUCED MOTION PATCH
+       ===================================================== */
+    :focus:not(:focus-visible) {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+
+    :where(
+      button,
+      a,
+      input,
+      select,
+      textarea,
+      [role="button"],
+      [tabindex="0"],
+      th.sortable,
+      .dist-item,
+      .overview-bar
+    ):focus-visible {
+      outline: 2px solid #53e5c2 !important;
+      outline-offset: 2px !important;
+      box-shadow: 0 0 0 4px rgba(83, 229, 194, 0.16) !important;
+      border-radius: 8px;
+    }
+
+    tr[tabindex="0"]:focus-visible {
+      outline: 2px solid #53e5c2 !important;
+      outline-offset: -2px !important;
+      box-shadow: inset 0 0 0 2px rgba(83, 229, 194, 0.2) !important;
+      border-radius: 0 !important;
+    }
+
+    .toggle-checkbox:focus-visible + .toggle-label {
+      outline: 2px solid #53e5c2 !important;
+      outline-offset: 2px !important;
+      box-shadow: 0 0 0 4px rgba(83, 229, 194, 0.16) !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto !important;
+      }
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
   </style>
 </head>
 <body class="bg-nexus-bg text-nexus-text font-sans text-sm antialiased selection:bg-nexus-accent/20 selection:text-nexus-accent">
@@ -2214,6 +2268,181 @@
       updateAIDetails();
       renderApiLogs();
       renderTeam();
+
+      // -------------------------------------------------------------------
+      // 10. ACCESSIBILITY PATCH (NAVIGATION, MODALS, FOCUS & MOTION)
+      // -------------------------------------------------------------------
+      const prefersReducedMotion = () =>
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const FOCUSABLE_SELECTOR =
+        'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+      // A. Reduced Motion + Clean Focus in Page Navigation
+      navigateTo = function (pageName, activeBtn) {
+        const target = document.getElementById('page-' + pageName);
+        if (!target || !activeBtn) return;
+        pages.forEach((p) => p.classList.toggle('active', p === target));
+        navButtons.forEach((btn) => {
+          const isAct = btn === activeBtn;
+          btn.classList.toggle('active', isAct);
+          if (isAct) {
+            btn.className = 'nav-btn active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-[#24463e] bg-[#142722] text-nexus-accent';
+            btn.setAttribute('aria-current', 'page');
+          } else {
+            btn.className = 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text';
+            btn.removeAttribute('aria-current');
+          }
+        });
+        breadcrumb.textContent = activeBtn.querySelector('span:last-child').textContent.trim();
+        closeSidebar();
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        const heading = target.querySelector('h1');
+        if (heading) {
+          heading.setAttribute('tabindex', '-1');
+          heading.focus({ preventScroll: true });
+        }
+      };
+
+      // B. Sidebar ARIA & Focus Management (Open -> Active Nav / Close -> Menu Button)
+      let sidebarWasOpen = !sidebar.classList.contains('-translate-x-full');
+      new MutationObserver(() => {
+        const isNowOpen = !sidebar.classList.contains('-translate-x-full');
+        if (isNowOpen === sidebarWasOpen) return;
+        sidebarWasOpen = isNowOpen;
+
+        menuToggle.setAttribute('aria-expanded', String(isNowOpen));
+        menuToggle.setAttribute('aria-label', isNowOpen ? 'Close navigation' : 'Open navigation');
+        sidebarOverlay.setAttribute('aria-hidden', String(!isNowOpen));
+
+        if (isNowOpen && window.innerWidth < 1024) {
+          const activeNav = sidebar.querySelector('.nav-btn[aria-current="page"]');
+          if (activeNav) activeNav.focus();
+        } else if (!isNowOpen && window.innerWidth < 1024 && !activeModalId) {
+          if (sidebar.contains(document.activeElement) || document.activeElement === document.body) {
+            menuToggle.focus();
+          }
+        }
+      }).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+
+      // C. Modal Accessibility (ARIA + Focus Trap + Focus Restore)
+      const modalIds = ['helpModal', 'recordModal', 'apiLogModal', 'inviteModal'];
+      let activeModalId = null;
+      let lastModalTrigger = null;
+
+      modalIds.forEach((id) => {
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        const heading = modal.querySelector('h3');
+        if (heading) {
+          if (!heading.id) heading.id = id + 'Title';
+          modal.setAttribute('aria-labelledby', heading.id);
+        }
+        modal.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.setAttribute('type', 'button');
+          if (!btn.getAttribute('aria-label') && btn.textContent.trim() === '×') {
+            btn.setAttribute('aria-label', 'Close modal');
+          }
+        });
+      });
+
+      openModal = function (id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        lastModalTrigger = document.activeElement;
+        activeModalId = id;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+
+        requestAnimationFrame(() => {
+          const firstFocus =
+            el.querySelector('input:not([readonly]), select, textarea') ||
+            el.querySelector(FOCUSABLE_SELECTOR);
+          if (firstFocus) firstFocus.focus();
+        });
+      };
+
+      closeModal = function (id) {
+        const el = document.getElementById(id);
+        if (!el || el.classList.contains('hidden')) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+        if (sidebar.classList.contains('-translate-x-full')) {
+          document.body.classList.remove('overflow-hidden');
+        }
+        if (activeModalId === id) {
+          activeModalId = null;
+          if (lastModalTrigger && typeof lastModalTrigger.focus === 'function' && document.contains(lastModalTrigger)) {
+            lastModalTrigger.focus();
+          }
+          lastModalTrigger = null;
+        }
+      };
+
+      // Focus Trap inside active Modal (Tab / Shift+Tab)
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab' || !activeModalId) return;
+        const modal = document.getElementById(activeModalId);
+        if (!modal) return;
+        const focusables = Array.from(modal.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      });
+
+      // D. Keyboard Accessibility for Tables, Sort Headers, Charts & Distribution Bars
+      function enhanceKeyboardElements() {
+        document.querySelectorAll(
+          'th.sortable, #dataTableBody tr[data-record-id], #aiModelsTableBody tr[data-model-id], #apiLogsTableBody tr[data-log-id], .overview-bar, .dist-item'
+        ).forEach((el) => {
+          if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+          if (!el.hasAttribute('role') && el.tagName !== 'TH') el.setAttribute('role', 'button');
+        });
+      }
+
+      enhanceKeyboardElements();
+
+      ['dataTableBody', 'aiModelsTableBody', 'apiLogsTableBody', 'analyticsEventsByType', 'analyticsEventsBySource'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          new MutationObserver(enhanceKeyboardElements).observe(el, { childList: true });
+        }
+      });
+
+      // Enter / Space activation for keyboard-accessible rows, headers & chart items
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const target = e.target.closest(
+          'th.sortable, tr[data-record-id], tr[data-model-id], tr[data-log-id], .overview-bar, .dist-item'
+        );
+        if (!target) return;
+        e.preventDefault();
+        target.click();
+      });
+
+      // Keyboard focus shows chart/distribution details automatically
+      document.addEventListener('focusin', (e) => {
+        const bar = e.target.closest('.overview-bar, .trend-col, .dist-item');
+        if (bar) bar.dispatchEvent(new Event('mouseenter'));
+      });
+      document.addEventListener('focusout', (e) => {
+        if (e.target.closest('.overview-bar')) {
+          chartTooltip.classList.add('hidden');
+        }
+      });
+
     })();
   </script>
 </body>
