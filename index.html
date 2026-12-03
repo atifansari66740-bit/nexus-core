@@ -1,1372 +1,2221 @@
 
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark scroll-smooth">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080b12">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b12" />
   <title>NEXUS CORE | Enterprise Intelligence</title>
-  <link rel="stylesheet" href="style.css">
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            nexus: {
+              bg: '#080b12',
+              sidebar: '#0c111a',
+              panel: '#101620',
+              raised: '#151e2a',
+              border: '#273142',
+              text: '#edf3fc',
+              muted: '#8b9ab0',
+              accent: '#53e5c2',
+              blue: '#7c9cff',
+              purple: '#b49aff',
+              amber: '#e7b86c',
+              danger: '#ff7f91',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #080b12;
+      color: #edf3fc;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #273142;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4a60;
+    }
+
+    /* Page transition */
+    .page-view {
+      display: none;
+    }
+    .page-view.active {
+      display: block;
+      animation: pageFadeIn 0.16s ease-out;
+    }
+    @keyframes pageFadeIn {
+      from { opacity: 0.35; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Overview chart grid lines */
+    .overview-chart-bg {
+      background-image: linear-gradient(
+        to bottom,
+        transparent 24%,
+        rgba(39, 49, 66, 0.7) 25%,
+        transparent 25.5%,
+        transparent 49%,
+        rgba(39, 49, 66, 0.7) 50%,
+        transparent 50.5%,
+        transparent 74%,
+        rgba(39, 49, 66, 0.7) 75%,
+        transparent 75.5%
+      );
+    }
+
+    /* Custom select arrow */
+    .nexus-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238b9ab0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 14px;
+      padding-right: 36px;
+    }
+
+    /* Toggle switch */
+    .toggle-checkbox:checked + .toggle-label {
+      background-color: #53e5c2;
+    }
+    .toggle-checkbox:checked + .toggle-label .toggle-dot {
+      transform: translateX(20px);
+      background-color: #080b12;
+    }
+  </style>
 </head>
+<body class="bg-nexus-bg text-nexus-text font-sans text-sm antialiased selection:bg-nexus-accent/20 selection:text-nexus-accent">
 
-<body>
-  <div class="app">
+  <!-- ===================================================================== -->
+  <!-- APP SHELL                                                             -->
+  <!-- ===================================================================== -->
+  <div class="min-h-screen flex">
 
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-mark">N</div>
-        <div>
-          <div class="brand-name">NEXUS CORE</div>
-          <div class="brand-sub">INTELLIGENCE PLATFORM</div>
+    <!-- PERSISTENT SIDEBAR (250px Desktop / Slide-Over Drawer Mobile) -->
+    <aside
+      id="sidebar"
+      class="fixed inset-y-0 left-0 z-50 w-[250px] bg-nexus-sidebar border-r border-nexus-border flex flex-col px-4 py-6 overflow-y-auto overscroll-contain transition-transform duration-200 ease-out -translate-x-full lg:translate-x-0"
+      aria-label="Sidebar Navigation"
+    >
+      <!-- Brand Header -->
+      <div class="flex items-center gap-3 px-2 pb-7 shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#173d3b] to-[#142536] border border-[#28635d] flex items-center justify-center text-nexus-accent font-display font-extrabold text-xl shadow-md">
+          N
+        </div>
+        <div class="leading-tight">
+          <div class="font-display font-extrabold text-[15px] tracking-[1.6px] text-nexus-text">NEXUS CORE</div>
+          <div class="text-[10px] font-medium tracking-[1.3px] text-nexus-muted mt-0.5">INTELLIGENCE PLATFORM</div>
         </div>
       </div>
 
-      <div class="section-label">WORKSPACE</div>
-      <nav class="nav" aria-label="Main navigation">
-        <button class="active" data-page="overview" aria-current="page">
-          <span class="nav-icon">◈</span> Overview
+      <!-- WORKSPACE NAV -->
+      <div class="px-2.5 pt-2 pb-2 text-[10px] font-bold tracking-[1.5px] text-slate-500 uppercase shrink-0">WORKSPACE</div>
+      <nav class="space-y-1 shrink-0" aria-label="Workspace Navigation">
+        <button data-page="overview" aria-current="page" class="nav-btn active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-[#24463e] bg-[#142722] text-nexus-accent">
+          <span class="nav-icon w-5 text-center text-base">◈</span>
+          <span>Overview</span>
         </button>
-        <button data-page="analytics">
-          <span class="nav-icon">⌁</span> Analytics
+        <button data-page="analytics" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">⌁</span>
+          <span>Analytics</span>
         </button>
-        <button data-page="data">
-          <span class="nav-icon">▤</span> Data Explorer
+        <button data-page="data" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">▤</span>
+          <span>Data Explorer</span>
         </button>
-        <button data-page="infrastructure">
-          <span class="nav-icon">⬡</span> Infrastructure
+        <button data-page="infrastructure" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">⬡</span>
+          <span>Infrastructure</span>
         </button>
-        <button data-page="ai">
-          <span class="nav-icon">✳</span> AI Intelligence
+        <button data-page="ai" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">✳</span>
+          <span>AI Intelligence</span>
         </button>
-        <button data-page="logs">
-          <span class="nav-icon">≋</span> API & Event Logs
-        </button>
-      </nav>
-
-      <div class="section-label">ADMINISTRATION</div>
-      <nav class="nav" aria-label="Administration">
-        <button data-page="team">
-          <span class="nav-icon">♧</span> Teams & Access
-        </button>
-        <button data-page="settings">
-          <span class="nav-icon">⚙</span> Settings
+        <button data-page="logs" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">≋</span>
+          <span>API &amp; Event Logs</span>
         </button>
       </nav>
 
-      <div class="sidebar-bottom">
-        <div class="workspace">
-          <div class="workspace-label">ACTIVE WORKSPACE</div>
-          <div class="workspace-name">Northstar Labs</div>
-          <div class="workspace-status">● Workspace ready</div>
+      <!-- ADMINISTRATION NAV -->
+      <div class="px-2.5 pt-6 pb-2 text-[10px] font-bold tracking-[1.5px] text-slate-500 uppercase shrink-0">ADMINISTRATION</div>
+      <nav class="space-y-1 shrink-0" aria-label="Administration Navigation">
+        <button data-page="team" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">♧</span>
+          <span>Teams &amp; Access</span>
+        </button>
+        <button data-page="settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">⚙</span>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <!-- Bottom Workspace Card -->
+      <div class="mt-auto pt-6 shrink-0">
+        <div class="p-3.5 rounded-xl bg-nexus-panel border border-nexus-border">
+          <div class="text-[10px] font-semibold tracking-wider text-nexus-muted uppercase">ACTIVE WORKSPACE</div>
+          <div id="sidebarWorkspaceName" class="font-display font-bold text-sm text-nexus-text mt-1.5 mb-1">Northstar Labs</div>
+          <div class="flex items-center gap-1.5 text-[11px] font-medium text-nexus-accent">
+            <span class="w-1.5 h-1.5 rounded-full bg-nexus-accent"></span>
+            Workspace ready
+          </div>
         </div>
       </div>
     </aside>
 
-    <div
-  class="sidebar-overlay"
-  id="sidebarOverlay"
-  aria-hidden="true"
-></div>
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebarOverlay" class="fixed inset-0 z-40 bg-black/65 backdrop-blur-[2px] hidden lg:hidden" aria-hidden="true"></div>
 
-    <main class="main">
-      <header class="topbar">
-        <div style="display:flex;align-items:center;gap:12px">
+    <!-- =================================================================== -->
+    <!-- MAIN CONTENT AREA                                                   -->
+    <!-- =================================================================== -->
+    <div class="flex-1 min-w-0 lg:ml-[250px] flex flex-col min-h-screen">
+
+      <!-- STICKY GLASSMORPHIC TOPBAR -->
+      <header class="sticky top-0 z-30 h-[68px] sm:h-[74px] px-4 sm:px-7 bg-nexus-bg/85 backdrop-blur-md border-b border-nexus-border flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
           <button
-  class="icon-btn menu-toggle"
-  id="menuToggle"
-  aria-label="Open navigation"
-  aria-expanded="false"
-  aria-controls="sidebar"
->
-  ☰
-</button>
-          <div class="breadcrumbs">
-            NEXUS CORE <span> / </span>
-            <strong id="breadcrumb">Overview</strong>
+            id="menuToggle"
+            type="button"
+            aria-label="Open navigation"
+            aria-expanded="false"
+            aria-controls="sidebar"
+            class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl bg-nexus-panel border border-nexus-border text-nexus-text hover:border-nexus-accent/50 transition"
+          >
+            ☰
+          </button>
+          <div class="text-sm sm:text-base text-nexus-muted truncate">
+            <span class="hidden sm:inline">NEXUS CORE</span>
+            <span class="hidden sm:inline mx-1.5 text-slate-600">/</span>
+            <strong id="breadcrumb" class="text-nexus-text font-semibold">Overview</strong>
           </div>
         </div>
 
-        <div class="top-actions">
-          <span class="status-pill ui-badge">
-            <span class="status-dot"></span> Workspace
+        <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#14251f] border border-[#28453b] text-nexus-accent text-[11px] font-semibold">
+            <span class="w-1.5 h-1.5 rounded-full bg-nexus-accent"></span>
+            Workspace
           </span>
-          <button class="icon-btn" id="helpButton" aria-label="Help">?</button>
-          <div class="avatar" title="Workspace administrator">A</div>
+          <button
+            id="helpButton"
+            type="button"
+            aria-label="Workspace Help"
+            class="w-9 h-9 rounded-xl bg-nexus-panel border border-nexus-border text-nexus-text hover:border-nexus-accent/50 font-semibold text-sm flex items-center justify-center transition"
+          >
+            ?
+          </button>
+          <div
+            title="Workspace administrator"
+            class="w-9 h-9 rounded-full bg-[#28334a] border border-nexus-border text-[#c5d2ff] font-bold text-sm flex items-center justify-center select-none"
+          >
+            A
+          </div>
         </div>
       </header>
 
-      <div class="content">
+      <!-- MAIN VIEWS CONTAINER -->
+      <main class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-7 py-6 sm:py-8">
 
+        <!-- =============================================================== -->
+        <!-- PAGE 1: OVERVIEW (COMMAND CENTER)                               -->
+        <!-- =============================================================== -->
         <section class="page-view active" id="page-overview">
-          <div class="page-heading">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-7">
             <div>
-              <div class="eyebrow">EXECUTIVE WORKSPACE</div>
-              <h1>Command Center</h1>
-              <div class="subtitle">
-                A unified view of platform activity,
-                operational metrics and infrastructure indicators.
-              </div>
+              <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">EXECUTIVE WORKSPACE</div>
+              <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Command Center</h1>
+              <p class="text-nexus-muted text-sm mt-1.5 max-w-xl">
+                A unified view of platform activity, operational metrics and infrastructure indicators.
+              </p>
             </div>
-            <div class="overview-controls">
 
-  <div class="time-range-control">
-    <label for="timeRangeSelect">Time range</label>
-
-    <select id="timeRangeSelect">
-      <option value="24h">Last 24 Hours</option>
-      <option value="7d">Last 7 Days</option>
-      <option value="30d">Last 30 Days</option>
-      <option value="90d">Last 90 Days</option>
-    </select>
-  </div>
-
-  <button class="primary-btn ui-button" id="refreshButton">
-    ↻ Refresh data
-  </button>
-
-</div>
+            <div class="flex flex-wrap items-end gap-3">
+              <div class="flex flex-col gap-1.5 flex-1 sm:flex-none">
+                <label for="timeRangeSelect" class="text-[11px] font-semibold text-nexus-muted">Time range</label>
+                <select id="timeRangeSelect" class="nexus-select h-10 min-w-[155px] px-3 rounded-xl bg-nexus-panel border border-nexus-border text-nexus-text text-xs font-medium focus:outline-none focus:border-nexus-accent">
+                  <option value="24h">Last 24 Hours</option>
+                  <option value="7d">Last 7 Days</option>
+                  <option value="30d">Last 30 Days</option>
+                  <option value="90d">Last 90 Days</option>
+                </select>
+              </div>
+              <button id="refreshButton" type="button" class="h-10 px-4 rounded-xl bg-nexus-accent hover:brightness-110 active:scale-[0.98] text-[#06201b] font-bold text-xs inline-flex items-center justify-center gap-1.5 transition shrink-0">
+                ↻ Refresh data
+              </button>
+            </div>
           </div>
 
-        <section class="ui-section">
-
-          <div class="section-heading ui-section__header">
-            <h2 class="ui-section__title">Platform overview</h2>
-            <span id="updatedAt">Sample metrics</span>
+          <!-- Platform Overview Header -->
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <h2 class="font-display font-bold text-[15px] text-nexus-text">Platform overview</h2>
+            <span id="updatedAt" class="text-[11px] text-nexus-muted">Sample metrics</span>
           </div>
 
-          <div class="metrics ui-section__content">
-            <article class="card kpi-card">
-              <div class="metric-label">Processed events</div>
-              <div class="metric-value" id="metricEvents">2.48M</div>
-              <div class="metric-foot">
-               <span class="positive" id="eventsTrend">↗ 12.8%</span>
-               <span class="muted">vs. prior period</span>
+          <!-- 4 KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
+            <article class="rounded-2xl bg-gradient-to-br from-[#111925] to-[#0e141e] border border-nexus-border hover:border-[#3b4a60] p-5 transition">
+              <div class="text-xs text-nexus-muted">Processed events</div>
+              <div id="metricEvents" class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-nexus-text tabular-nums mt-3 mb-2">2.48M</div>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span id="eventsTrend" class="text-nexus-accent font-semibold">↗ 12.8%</span>
+                <span class="text-nexus-muted">vs. prior period</span>
               </div>
-
-              <div class="accent-line">
-               <span id="eventsProgress" style="width:78%"></span>
-              </div>
-            </article>
-
-            <article class="card kpi-card">
-              <div class="metric-label">API success rate</div>
-              <div class="metric-value" id="metricSuccess">99.94%</div>
-              <div class="metric-foot">
-               <span class="positive" id="successTrend">Within target</span>
-               <span class="muted">SLO target</span>
-              </div>
-
-              <div class="accent-line">
-                <span id="successProgress" style="width:99%"></span>
+              <div class="h-1 mt-4 rounded-full bg-[#263343] overflow-hidden">
+                <div id="eventsProgress" class="h-full bg-nexus-accent rounded-full transition-all duration-300" style="width:78%"></div>
               </div>
             </article>
 
-            <article class="card kpi-card">
-              <div class="metric-label">Median latency</div>
-              <div class="metric-value" id="metricLatency">84 ms</div>
-              <div class="metric-foot">
-  <span class="positive" id="latencyTrend">−8.2%</span>
-  <span class="muted">vs. prior period</span>
-</div>
-
-<div class="accent-line">
-  <span id="latencyProgress" style="width:42%"></span>
-</div>
+            <article class="rounded-2xl bg-gradient-to-br from-[#111925] to-[#0e141e] border border-nexus-border hover:border-[#3b4a60] p-5 transition">
+              <div class="text-xs text-nexus-muted">API success rate</div>
+              <div id="metricSuccess" class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-nexus-text tabular-nums mt-3 mb-2">99.94%</div>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span id="successTrend" class="text-nexus-accent font-semibold">Within target</span>
+                <span class="text-nexus-muted">SLO target</span>
+              </div>
+              <div class="h-1 mt-4 rounded-full bg-[#263343] overflow-hidden">
+                <div id="successProgress" class="h-full bg-nexus-accent rounded-full transition-all duration-300" style="width:99%"></div>
+              </div>
             </article>
 
-            <article class="card kpi-card">
-              <div class="metric-label">Active workloads</div>
-              <div class="metric-value" id="metricWorkloads">148</div>
-              <div class="metric-foot">
-  <span style="color:var(--blue)" id="workloadsTrend">● 12 regions</span>
-  <span class="muted">Sample data</span>
-</div>
-
-<div class="accent-line">
-  <span id="workloadsProgress" style="width:64%;background:var(--blue)"></span>
-</div>
+            <article class="rounded-2xl bg-gradient-to-br from-[#111925] to-[#0e141e] border border-nexus-border hover:border-[#3b4a60] p-5 transition">
+              <div class="text-xs text-nexus-muted">Median latency</div>
+              <div id="metricLatency" class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-nexus-text tabular-nums mt-3 mb-2">84 ms</div>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span id="latencyTrend" class="text-nexus-accent font-semibold">−8.2%</span>
+                <span class="text-nexus-muted">vs. prior period</span>
+              </div>
+              <div class="h-1 mt-4 rounded-full bg-[#263343] overflow-hidden">
+                <div id="latencyProgress" class="h-full bg-nexus-accent rounded-full transition-all duration-300" style="width:42%"></div>
+              </div>
             </article>
+
+            <article class="rounded-2xl bg-gradient-to-br from-[#111925] to-[#0e141e] border border-nexus-border hover:border-[#3b4a60] p-5 transition">
+              <div class="text-xs text-nexus-muted">Active workloads</div>
+              <div id="metricWorkloads" class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-nexus-text tabular-nums mt-3 mb-2">148</div>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span id="workloadsTrend" class="text-nexus-blue font-semibold">● 12 regions</span>
+                <span class="text-nexus-muted">Sample data</span>
+              </div>
+              <div class="h-1 mt-4 rounded-full bg-[#263343] overflow-hidden">
+                <div id="workloadsProgress" class="h-full bg-nexus-blue rounded-full transition-all duration-300" style="width:64%"></div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Lower Grid: Event Throughput + Workload Utilization -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
+            <!-- Event Throughput Chart -->
+            <section class="lg:col-span-7 xl:col-span-8 rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg">
+              <div class="flex items-start justify-between gap-3 mb-5">
+                <div>
+                  <h3 class="font-display font-bold text-sm text-nexus-text">Event throughput</h3>
+                  <p class="text-[11px] text-nexus-muted mt-0.5">Events per interval (hover or tap bars)</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-[#14251f] border border-[#28453b] text-nexus-accent text-[11px] font-semibold">Sample data</span>
+              </div>
+
+              <div id="chartBars" class="overview-chart-bg relative h-[220px] flex items-end justify-between gap-2 sm:gap-2.5 pt-5 px-1 border-b border-nexus-border" role="group" aria-label="Interactive event throughput chart">
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:40%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:55%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:48%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:68%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:61%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:79%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:65%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:88%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:72%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:94%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:80%"></div>
+                <div class="overview-bar flex-1 rounded-t-md bg-gradient-to-b from-nexus-accent to-[#235e58] opacity-85 hover:opacity-100 cursor-pointer transition-all duration-300" style="height:100%"></div>
+
+                <div id="chartTooltip" class="hidden absolute top-3 left-3 z-10 px-3 py-2 rounded-lg bg-[#1b2635] border border-nexus-border text-nexus-text text-[11px] font-medium shadow-xl pointer-events-none" role="status" aria-live="polite"></div>
+              </div>
+
+              <div id="chartCaption" class="grid grid-cols-6 pt-2.5 text-[10px] text-nexus-muted text-center tabular-nums">
+                <span>01:00</span><span>05:00</span><span>09:00</span><span>13:00</span><span>17:00</span><span>21:00</span>
+              </div>
+            </section>
+
+            <!-- Workload Utilization -->
+            <section class="lg:col-span-5 xl:col-span-4 rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg flex flex-col justify-between">
+              <div class="mb-5">
+                <h3 class="font-display font-bold text-sm text-nexus-text">Workload utilization</h3>
+                <p class="text-[11px] text-nexus-muted mt-0.5">Resource allocation overview</p>
+              </div>
+
+              <div class="space-y-5 my-auto">
+                <div class="service-row" data-service="inference">
+                  <div class="flex justify-between text-xs mb-2">
+                    <span class="text-nexus-text font-medium">Inference cluster</span>
+                    <span class="service-pct text-nexus-muted tabular-nums">72%</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-[#253041] overflow-hidden">
+                    <div class="service-fill h-full rounded-full bg-nexus-blue transition-all duration-300" style="width:72%"></div>
+                  </div>
+                </div>
+                <div class="service-row" data-service="pipelines">
+                  <div class="flex justify-between text-xs mb-2">
+                    <span class="text-nexus-text font-medium">Data pipelines</span>
+                    <span class="service-pct text-nexus-muted tabular-nums">58%</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-[#253041] overflow-hidden">
+                    <div class="service-fill h-full rounded-full bg-nexus-accent transition-all duration-300" style="width:58%"></div>
+                  </div>
+                </div>
+                <div class="service-row" data-service="gateway">
+                  <div class="flex justify-between text-xs mb-2">
+                    <span class="text-nexus-text font-medium">API gateway</span>
+                    <span class="service-pct text-nexus-muted tabular-nums">41%</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-[#253041] overflow-hidden">
+                    <div class="service-fill h-full rounded-full bg-nexus-purple transition-all duration-300" style="width:41%"></div>
+                  </div>
+                </div>
+                <div class="service-row" data-service="analytics">
+                  <div class="flex justify-between text-xs mb-2">
+                    <span class="text-nexus-text font-medium">Analytics engine</span>
+                    <span class="service-pct text-nexus-muted tabular-nums">86%</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-[#253041] overflow-hidden">
+                    <div class="service-fill h-full rounded-full bg-nexus-amber transition-all duration-300" style="width:86%"></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Recent Platform Activity -->
+          <section class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="font-display font-bold text-sm text-nexus-text">Recent platform activity</h3>
+                <p class="text-[11px] text-nexus-muted mt-0.5">Recent platform events</p>
+              </div>
+              <span class="text-[11px] text-nexus-muted">Last 4 events</span>
+            </div>
+            <div id="activityList" class="divide-y divide-[#202a38]"></div>
+          </section>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 2: ANALYTICS & INSIGHTS                                    -->
+        <!-- =============================================================== -->
+        <section class="page-view" id="page-analytics">
+          <div class="mb-7">
+            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">INTELLIGENCE &amp; ANALYTICS</div>
+            <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Analytics &amp; Insights</h1>
+            <p class="text-nexus-muted text-sm mt-1.5 max-w-xl">
+              Monitor platform performance, analyze trends and explore operational insights synchronized with Overview.
+            </p>
+          </div>
+
+          <!-- Analytics Overview KPIs -->
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="font-display font-bold text-[15px] text-nexus-text">Analytics Overview</h2>
+              <p class="text-xs text-nexus-muted">Key performance indicators and analytical metrics</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-[#14251f] border border-[#28453b] text-nexus-accent text-[11px] font-semibold">Synced</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Total Events</div>
+              <div id="analyticsTotalEvents" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">—</div>
+              <div class="h-1.5 mt-4 rounded-full bg-nexus-raised border border-nexus-border overflow-hidden">
+                <div id="analyticsTotalEventsFill" class="h-full rounded-full bg-gradient-to-r from-nexus-accent to-nexus-blue transition-all duration-300" style="width:0%"></div>
+              </div>
+              <div id="analyticsTotalEventsTrend" class="text-[11px] text-nexus-muted mt-3">Synced with Overview</div>
+            </article>
+
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Success Rate</div>
+              <div id="analyticsSuccessRate" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">—</div>
+              <div class="h-1.5 mt-4 rounded-full bg-nexus-raised border border-nexus-border overflow-hidden">
+                <div id="analyticsSuccessRateFill" class="h-full rounded-full bg-gradient-to-r from-nexus-accent to-nexus-blue transition-all duration-300" style="width:0%"></div>
+              </div>
+              <div id="analyticsSuccessRateTrend" class="text-[11px] text-nexus-muted mt-3">Synced with Overview</div>
+            </article>
+
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Average Latency</div>
+              <div id="analyticsAverageLatency" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">—</div>
+              <div class="h-1.5 mt-4 rounded-full bg-nexus-raised border border-nexus-border overflow-hidden">
+                <div id="analyticsAverageLatencyFill" class="h-full rounded-full bg-gradient-to-r from-nexus-accent to-nexus-blue transition-all duration-300" style="width:0%"></div>
+              </div>
+              <div id="analyticsAverageLatencyTrend" class="text-[11px] text-nexus-muted mt-3">Synced with Overview</div>
+            </article>
+
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Failed Events</div>
+              <div id="analyticsFailedEvents" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">—</div>
+              <div class="h-1.5 mt-4 rounded-full bg-nexus-raised border border-nexus-border overflow-hidden">
+                <div id="analyticsFailedEventsFill" class="h-full rounded-full bg-gradient-to-r from-nexus-accent to-nexus-blue transition-all duration-300" style="width:0%"></div>
+              </div>
+              <div id="analyticsFailedEventsTrend" class="text-[11px] text-nexus-muted mt-3">Synced with Overview</div>
+            </article>
+          </div>
+
+          <!-- Events Over Time -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 mb-7 shadow-lg">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="font-display font-bold text-[15px] text-nexus-text">Events Over Time</h2>
+                <p class="text-xs text-nexus-muted">Track event volume across 12 time intervals</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-nexus-raised border border-nexus-border text-nexus-muted text-[11px] font-semibold">Interactive</span>
+            </div>
+
+            <div class="overflow-x-auto pb-2">
+              <div id="analyticsEventsTrendChart" class="grid grid-cols-12 gap-2.5 min-w-[640px] items-end pt-4 pb-2"></div>
+            </div>
+
+            <div id="analyticsTrendDetail" class="mt-3 px-4 py-3 rounded-xl bg-nexus-raised border border-nexus-border flex items-center justify-between gap-3 text-xs" aria-live="polite">
+              <strong class="text-nexus-text">Chart details</strong>
+              <span class="text-nexus-muted">Select or hover a bar to view interval volume.</span>
+            </div>
+          </div>
+
+          <!-- Performance Analytics -->
+          <div class="mb-7">
+            <div class="mb-4">
+              <h2 class="font-display font-bold text-[15px] text-nexus-text">Performance Analytics</h2>
+              <p class="text-xs text-nexus-muted">Monitor success rate, failure rate and response latency</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+                <div class="text-xs text-nexus-muted">Success Rate</div>
+                <div id="analyticsPerformanceSuccessRate" class="font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2">—</div>
+                <div class="text-[11px] text-nexus-muted mt-2">Successful events</div>
+              </article>
+              <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+                <div class="text-xs text-nexus-muted">Failure Rate</div>
+                <div id="analyticsPerformanceFailureRate" class="font-display font-bold text-2xl sm:text-3xl text-nexus-danger tabular-nums mt-2">—</div>
+                <div class="text-[11px] text-nexus-muted mt-2">Failed events</div>
+              </article>
+              <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+                <div class="text-xs text-nexus-muted">Average Latency</div>
+                <div id="analyticsPerformanceLatency" class="font-display font-bold text-2xl sm:text-3xl text-nexus-blue tabular-nums mt-2">—</div>
+                <div class="text-[11px] text-nexus-muted mt-2">Average response time</div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Event Distribution -->
+          <div class="mb-7">
+            <div class="mb-4">
+              <h2 class="font-display font-bold text-[15px] text-nexus-text">Event Distribution</h2>
+              <p class="text-xs text-nexus-muted">Calculated live from Data Explorer records</p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+                <h3 class="font-display font-bold text-sm text-nexus-text">Events by Type</h3>
+                <p class="text-xs text-nexus-muted mt-0.5 mb-4">Distribution across event categories</p>
+                <div id="analyticsEventsByType" class="space-y-3.5"></div>
+                <div id="analyticsTypeDetail" class="mt-4 px-3.5 py-2.5 rounded-xl bg-nexus-raised border border-nexus-border flex items-center justify-between text-xs">
+                  <strong class="text-nexus-text">Type details</strong>
+                  <span class="text-nexus-muted">Select a category to inspect.</span>
+                </div>
+              </article>
+
+              <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+                <h3 class="font-display font-bold text-sm text-nexus-text">Events by Source</h3>
+                <p class="text-xs text-nexus-muted mt-0.5 mb-4">Distribution across event sources</p>
+                <div id="analyticsEventsBySource" class="space-y-3.5"></div>
+                <div id="analyticsSourceDetail" class="mt-4 px-3.5 py-2.5 rounded-xl bg-nexus-raised border border-nexus-border flex items-center justify-between text-xs">
+                  <strong class="text-nexus-text">Source details</strong>
+                  <span class="text-nexus-muted">Select a source to inspect.</span>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Comparative Analytics -->
+          <div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="font-display font-bold text-[15px] text-nexus-text">Comparative Analytics</h2>
+                <p class="text-xs text-nexus-muted">Compare platform performance across time periods</p>
+              </div>
+              <select id="analyticsComparisonRange" aria-label="Select comparison time period" class="nexus-select h-10 w-full sm:w-52 px-3 rounded-xl bg-nexus-panel border border-nexus-border text-nexus-text text-xs font-medium focus:outline-none focus:border-nexus-accent">
+                <option value="24h">Last 24 Hours</option>
+                <option value="7d" selected>Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+                <option value="90d">Last 90 Days</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+                <div class="text-xs text-nexus-muted">Event Volume Change</div>
+                <div id="analyticsComparisonEvents" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">—</div>
+                <div id="analyticsComparisonEventsDetail" class="text-[11px] text-nexus-muted mt-2">Compared with previous period</div>
+              </article>
+              <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+                <div class="text-xs text-nexus-muted">Success Rate Change</div>
+                <div id="analyticsComparisonSuccess" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">—</div>
+                <div id="analyticsComparisonSuccessDetail" class="text-[11px] text-nexus-muted mt-2">Compared with previous period</div>
+              </article>
+              <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+                <div class="text-xs text-nexus-muted">Average Latency Change</div>
+                <div id="analyticsComparisonLatency" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">—</div>
+                <div id="analyticsComparisonLatencyDetail" class="text-[11px] text-nexus-muted mt-2">Compared with previous period</div>
+              </article>
+            </div>
           </div>
         </section>
 
-          <div class="lower-grid">
-            <section class="card ui-panel">
-              <div class="panel-heading">
-                <div>
-                  <h3>Event throughput</h3>
-                  <p>Events per interval</p>
+        <!-- =============================================================== -->
+        <!-- PAGE 3: DATA EXPLORER                                           -->
+        <!-- =============================================================== -->
+        <section class="page-view" id="page-data">
+          <div class="mb-7">
+            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">DATA MANAGEMENT</div>
+            <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Data Explorer</h1>
+            <p class="text-nexus-muted text-sm mt-1.5">Explore, inspect, filter, sort and export platform event records.</p>
+          </div>
+
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border shadow-lg overflow-hidden">
+            <!-- Toolbar -->
+            <div class="p-4 sm:p-5 border-b border-nexus-border grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              <div class="md:col-span-5">
+                <label for="dataSearchInput" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Search records</label>
+                <input id="dataSearchInput" type="search" placeholder="Search ID, event, type or source..." autocomplete="off" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent" />
+              </div>
+              <div class="md:col-span-4">
+                <label for="eventTypeFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Event type</label>
+                <select id="eventTypeFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                  <option value="all">All event types</option>
+                  <option value="Pipeline">Pipeline</option>
+                  <option value="Inference">Inference</option>
+                  <option value="API Request">API Request</option>
+                  <option value="Health Check">Health Check</option>
+                  <option value="Data Sync">Data Sync</option>
+                  <option value="Evaluation">Evaluation</option>
+                  <option value="Access">Access</option>
+                  <option value="Analytics">Analytics</option>
+                </select>
+              </div>
+              <div class="md:col-span-3">
+                <label for="dataStatusFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Status</label>
+                <select id="dataStatusFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                  <option value="all">All statuses</option>
+                  <option value="Success">Success</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Failed">Failed</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Meta bar -->
+            <div class="px-4 sm:px-5 py-3.5 border-b border-nexus-border flex flex-wrap items-center justify-between gap-3 text-xs text-nexus-muted">
+              <div class="flex items-center gap-3">
+                <span id="dataRecordCount" class="font-semibold text-nexus-text">24 records</span>
+                <span>Click any row to inspect</span>
+              </div>
+              <button id="exportDataCSV" type="button" class="h-9 px-3.5 rounded-lg bg-nexus-accent/10 hover:bg-nexus-accent/20 border border-nexus-accent/35 text-nexus-accent font-semibold text-xs transition">
+                Export CSV
+              </button>
+            </div>
+
+            <!-- Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[820px] text-left border-collapse text-[13px]">
+                <thead>
+                  <tr class="bg-white/[0.02] border-b border-nexus-border text-[11px] font-semibold uppercase tracking-wider text-nexus-muted">
+                    <th class="sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-sort="id">Record ID <span class="sort-indicator ml-1">↕</span></th>
+                    <th class="sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-sort="name">Event Name <span class="sort-indicator ml-1">↕</span></th>
+                    <th class="sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-sort="type">Event Type <span class="sort-indicator ml-1">↕</span></th>
+                    <th class="sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-sort="source">Source <span class="sort-indicator ml-1">↕</span></th>
+                    <th class="sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-sort="status">Status <span class="sort-indicator ml-1">↕</span></th>
+                    <th class="sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-sort="timestamp">Timestamp <span class="sort-indicator ml-1">↕</span></th>
+                  </tr>
+                </thead>
+                <tbody id="dataTableBody" class="divide-y divide-nexus-border/70"></tbody>
+              </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="px-4 sm:px-5 py-3.5 border-t border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-nexus-muted">
+              <span id="paginationInfo">Showing 1–5 of 24 records</span>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2">
+                  <label for="pageSizeSelect">Rows</label>
+                  <select id="pageSizeSelect" class="nexus-select h-9 px-2.5 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                  </select>
                 </div>
-                <span class="status-pill ui-badge">Sample data</span>
+                <button id="previousPageBtn" type="button" class="h-9 px-3 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text font-semibold hover:border-nexus-accent/50 disabled:opacity-40 disabled:cursor-not-allowed transition">Previous</button>
+                <span id="currentPageInfo" class="tabular-nums px-1">Page 1 of 5</span>
+                <button id="nextPageBtn" type="button" class="h-9 px-3 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text font-semibold hover:border-nexus-accent/50 disabled:opacity-40 disabled:cursor-not-allowed transition">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 4: INFRASTRUCTURE (NEWLY COMPLETED)                        -->
+        <!-- =============================================================== -->
+        <section class="page-view" id="page-infrastructure">
+          <div class="mb-7">
+            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">OBSERVABILITY</div>
+            <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Infrastructure</h1>
+            <p class="text-nexus-muted text-sm mt-1.5 max-w-xl">
+              Real-time service inventory, regional cluster health, compute load, and incident tracking.
+            </p>
+          </div>
+
+          <!-- 4 Infrastructure KPIs -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Active Regions</div>
+              <div class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">12</div>
+              <div class="text-[11px] text-nexus-accent mt-2">EU · US · APAC · Global</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Cluster Uptime</div>
+              <div class="font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2">99.98%</div>
+              <div class="text-[11px] text-nexus-muted mt-2">30-day rolling average</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">CPU / Memory Load</div>
+              <div class="font-display font-bold text-2xl sm:text-3xl text-nexus-blue tabular-nums mt-2">64% <span class="text-lg text-nexus-muted font-semibold">/ 58%</span></div>
+              <div class="text-[11px] text-nexus-muted mt-2">Balanced across nodes</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Open Incidents</div>
+              <div class="font-display font-bold text-2xl sm:text-3xl text-nexus-amber tabular-nums mt-2">1</div>
+              <div class="text-[11px] text-nexus-amber mt-2">1 degraded service monitored</div>
+            </article>
+          </div>
+
+          <!-- Service Inventory & Health -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border shadow-lg overflow-hidden mb-6">
+            <div class="p-5 border-b border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display font-bold text-[15px] text-nexus-text">Service Inventory &amp; Health</h2>
+                <p class="text-xs text-nexus-muted mt-0.5">Core regional clusters and edge gateways</p>
+              </div>
+              <select id="infraRegionFilter" aria-label="Filter services by region" class="nexus-select h-9 w-full sm:w-48 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                <option value="all">All Regions</option>
+                <option value="EU">Europe (EU)</option>
+                <option value="US">United States (US)</option>
+                <option value="APAC">Asia-Pacific (APAC)</option>
+                <option value="Global">Global Edge</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[700px] text-left border-collapse text-[13px]">
+                <thead>
+                  <tr class="bg-white/[0.02] border-b border-nexus-border text-[11px] font-semibold uppercase tracking-wider text-nexus-muted">
+                    <th class="px-5 py-3.5">Service</th>
+                    <th class="px-5 py-3.5">Region</th>
+                    <th class="px-5 py-3.5">Status</th>
+                    <th class="px-5 py-3.5">Latency</th>
+                    <th class="px-5 py-3.5">Uptime (30d)</th>
+                    <th class="px-5 py-3.5">Nodes</th>
+                  </tr>
+                </thead>
+                <tbody id="infraTableBody" class="divide-y divide-nexus-border/70"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Incident & Maintenance Log -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="font-display font-bold text-[15px] text-nexus-text">Incident &amp; Maintenance Log</h2>
+                <p class="text-xs text-nexus-muted mt-0.5">Recent operational notices and resolved events</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-nexus-raised border border-nexus-border text-nexus-muted text-[11px] font-semibold">Simulated</span>
+            </div>
+            <div class="space-y-3">
+              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-0.5 rounded-full bg-nexus-amber/15 border border-nexus-amber/30 text-nexus-amber text-[10px] font-bold uppercase">Degraded</span>
+                    <strong class="text-nexus-text text-sm">Elevated query latency on Analytics Engine APAC</strong>
+                  </div>
+                  <p class="text-xs text-nexus-muted mt-1.5">Auto-scaling triggered for read replicas in Singapore zone; traffic rerouting active.</p>
+                </div>
+                <span class="text-[11px] text-nexus-muted shrink-0">18 min ago</span>
+              </div>
+              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-0.5 rounded-full bg-nexus-accent/15 border border-nexus-accent/30 text-nexus-accent text-[10px] font-bold uppercase">Resolved</span>
+                    <strong class="text-nexus-text text-sm">Scheduled TLS certificate rotation on Auth &amp; Edge Proxy</strong>
+                  </div>
+                  <p class="text-xs text-nexus-muted mt-1.5">Zero-downtime rollout completed across all 12 global edge PoPs.</p>
+                </div>
+                <span class="text-[11px] text-nexus-muted shrink-0">Yesterday</span>
+              </div>
+              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-0.5 rounded-full bg-nexus-accent/15 border border-nexus-accent/30 text-nexus-accent text-[10px] font-bold uppercase">Resolved</span>
+                    <strong class="text-nexus-text text-sm">Vector Store EU-Central index compaction</strong>
+                  </div>
+                  <p class="text-xs text-nexus-muted mt-1.5">Background compaction finished; memory utilization reduced by 14%.</p>
+                </div>
+                <span class="text-[11px] text-nexus-muted shrink-0">3 days ago</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 5: AI INTELLIGENCE (MODEL OPERATIONS)                      -->
+        <!-- =============================================================== -->
+        <section class="page-view" id="page-ai">
+          <div class="mb-6">
+            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">MODEL OPERATIONS</div>
+            <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">AI Intelligence</h1>
+            <p class="text-nexus-muted text-sm mt-1.5">Monitor AI models, evaluate performance and manage deployment operations.</p>
+          </div>
+
+          <!-- Environment Banner -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display font-bold text-base text-nexus-text">AI Models Overview</h2>
+              <p class="text-xs text-nexus-muted mt-0.5">Monitor model availability, performance and deployment activity.</p>
+            </div>
+            <span class="inline-flex items-center gap-2 text-xs text-nexus-muted">
+              <span class="w-2 h-2 rounded-full bg-nexus-accent shadow-[0_0_10px_rgba(83,229,194,0.5)]"></span>
+              Model environment active
+            </span>
+          </div>
+
+          <!-- 4 AI KPIs -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Total Models</div>
+              <div id="aiTotalModels" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">6</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Registered models</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Active Models</div>
+              <div id="aiActiveModels" class="font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2">4</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Currently active</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Inactive Models</div>
+              <div id="aiInactiveModels" class="font-display font-bold text-2xl sm:text-3xl text-nexus-amber tabular-nums mt-2">2</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Not serving requests</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Model Health</div>
+              <div id="aiModelHealth" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">98.6%</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Aggregate health score</div>
+            </article>
+          </div>
+
+          <!-- Model Availability Strip -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 mb-5">
+            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">AVAILABILITY MONITORING</div>
+            <h2 class="font-display font-bold text-base text-nexus-text mt-1 mb-4">Model Availability</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex items-center justify-between">
+                <span class="text-xs font-medium text-nexus-muted">Available</span>
+                <strong id="aiAvailableModels" class="font-display text-2xl font-bold text-nexus-accent tabular-nums">0</strong>
+              </div>
+              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex items-center justify-between">
+                <span class="text-xs font-medium text-nexus-muted">Limited</span>
+                <strong id="aiLimitedModels" class="font-display text-2xl font-bold text-nexus-amber tabular-nums">0</strong>
+              </div>
+              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex items-center justify-between">
+                <span class="text-xs font-medium text-nexus-muted">Unavailable</span>
+                <strong id="aiUnavailableModels" class="font-display text-2xl font-bold text-nexus-danger tabular-nums">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Model Registry -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 mb-5 shadow-lg">
+            <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+              <div>
+                <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">MODEL CATALOG</div>
+                <h2 class="font-display font-bold text-base text-nexus-text mt-1">Model Registry</h2>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-nexus-raised border border-nexus-border text-nexus-muted text-[11px] font-semibold">Model Registry</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+              <input id="aiModelSearch" type="search" placeholder="Search models..." class="h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent" />
+              <select id="aiModelStatusFilter" class="nexus-select h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                <option value="all">All statuses</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+              <select id="aiModelProviderFilter" class="nexus-select h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                <option value="all">All providers</option>
+                <option value="OpenAI">OpenAI</option>
+                <option value="Anthropic">Anthropic</option>
+                <option value="Google">Google</option>
+                <option value="Northstar AI">Northstar AI</option>
+              </select>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[720px] text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-white/[0.02] border-b border-nexus-border text-[10px] font-bold uppercase tracking-wider text-nexus-muted">
+                    <th class="px-3.5 py-3">Model</th>
+                    <th class="px-3.5 py-3">Model ID</th>
+                    <th class="px-3.5 py-3">Provider</th>
+                    <th class="px-3.5 py-3">Version</th>
+                    <th class="px-3.5 py-3">Type</th>
+                    <th class="px-3.5 py-3">Status</th>
+                    <th class="px-3.5 py-3">Availability</th>
+                    <th class="px-3.5 py-3">Deployment</th>
+                  </tr>
+                </thead>
+                <tbody id="aiModelsTableBody" class="divide-y divide-nexus-border/60"></tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-4 text-[11px] text-nexus-muted">
+              <span id="aiModelRecordCount">6 of 6 models</span>
+              <span>Select a model row to inspect &amp; manage</span>
+            </div>
+          </div>
+
+          <!-- 2-Column Workspace: Model Details & Performance -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+            <section class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">MODEL INSPECTION</div>
+                  <h2 class="font-display font-bold text-base text-nexus-text mt-1">Model Details</h2>
+                </div>
+                <span id="aiDetailStatus" class="px-2.5 py-1 rounded-full text-[11px] font-semibold">Active</span>
               </div>
 
-              <div class="chart-placeholder" id="chartBars"
-                role="group" aria-label="Interactive sample event throughput chart">
-                <div class="bar" style="height:40%"></div>
-                <div class="bar" style="height:55%"></div>
-                <div class="bar" style="height:48%"></div>
-                <div class="bar" style="height:68%"></div>
-                <div class="bar" style="height:61%"></div>
-                <div class="bar" style="height:79%"></div>
-                <div class="bar" style="height:65%"></div>
-                <div class="bar" style="height:88%"></div>
-                <div class="bar" style="height:72%"></div>
-                <div class="bar" style="height:94%"></div>
-                <div class="bar" style="height:80%"></div>
-                <div class="bar" style="height:100%"></div>
-                      <div class="chart-tooltip"
-                       id="chartTooltip"
-                       role="status"
-                       aria-live="polite">
-                      </div>
+              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border mb-4">
+                <h3 id="aiDetailName" class="font-display font-bold text-base text-nexus-text">Nexus Language Core</h3>
+                <p id="aiDetailDescription" class="text-xs text-nexus-muted mt-1">General-purpose language model for platform workloads.</p>
               </div>
 
-              <div class="chart-caption" id="chartCaption">
-                <span>01:00</span>
-                <span>05:00</span>
-                <span>09:00</span>
-                <span>13:00</span>
-                <span>17:00</span>
-                <span>21:00</span>
+              <div class="divide-y divide-nexus-border/60 text-xs">
+                <div class="py-2.5 flex justify-between"><span class="text-nexus-muted">Model ID</span><strong id="aiDetailId" class="text-nexus-text">NXC-MOD-001</strong></div>
+                <div class="py-2.5 flex justify-between"><span class="text-nexus-muted">Provider</span><strong id="aiDetailProvider" class="text-nexus-text">Northstar AI</strong></div>
+                <div class="py-2.5 flex justify-between"><span class="text-nexus-muted">Version</span><strong id="aiDetailVersion" class="text-nexus-text">2.4.1</strong></div>
+                <div class="py-2.5 flex justify-between"><span class="text-nexus-muted">Model Type</span><strong id="aiDetailType" class="text-nexus-text">Language</strong></div>
+                <div class="py-2.5 flex justify-between"><span class="text-nexus-muted">Deployment</span><strong id="aiDetailDeployment" class="text-nexus-text">Production</strong></div>
+                <div class="py-2.5 flex justify-between"><span class="text-nexus-muted">Availability</span><strong id="aiDetailAvailability" class="text-nexus-text">Available</strong></div>
               </div>
             </section>
 
-            <section class="card ui-panel">
-              <div class="panel-heading">
-                <div>
-                  <h3>Workload utilization</h3>
-                  <p>Resource allocation overview</p>
+            <section class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-start justify-between gap-3 mb-4">
+                  <div>
+                    <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">LIVE SIMULATION</div>
+                    <h2 class="font-display font-bold text-base text-nexus-text mt-1">Model Performance</h2>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full bg-nexus-raised border border-nexus-border text-nexus-muted text-[11px] font-semibold">Sample metrics</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="text-[11px] text-nexus-muted">Requests</span>
+                    <strong id="aiDetailRequests" class="block font-display text-lg font-bold text-nexus-text tabular-nums mt-1">128,450</strong>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="text-[11px] text-nexus-muted">Avg. Response Time</span>
+                    <strong id="aiDetailResponseTime" class="block font-display text-lg font-bold text-nexus-text tabular-nums mt-1">168 ms</strong>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="text-[11px] text-nexus-muted">Avg. Latency</span>
+                    <strong id="aiDetailLatency" class="block font-display text-lg font-bold text-nexus-text tabular-nums mt-1">142 ms</strong>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="text-[11px] text-nexus-muted">Success Rate</span>
+                    <strong id="aiDetailSuccess" class="block font-display text-lg font-bold text-nexus-accent tabular-nums mt-1">99.4%</strong>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border col-span-2">
+                    <span class="text-[11px] text-nexus-muted">Error Rate</span>
+                    <strong id="aiDetailError" class="block font-display text-lg font-bold text-nexus-danger tabular-nums mt-1">0.6%</strong>
+                  </div>
                 </div>
               </div>
 
-              <div class="service-list">
-                <div class="service-row" data-service="inference">
-                  <div class="service-top">
-                    <span>Inference cluster</span><span>72%</span>
-                  </div>
-                  <div class="service-track"><span style="width:72%"></span></div>
+              <div class="mt-5">
+                <div class="flex justify-between text-xs mb-2">
+                  <span class="text-nexus-muted">Resource Utilization</span>
+                  <strong id="aiDetailUtilization" class="text-nexus-accent tabular-nums">72%</strong>
                 </div>
-                <div class="service-row" data-service="pipelines">
-                  <div class="service-top">
-                    <span>Data pipelines</span><span>58%</span>
-                  </div>
-                  <div class="service-track"><span style="width:58%;background:var(--accent)"></span></div>
-                </div>
-                <div class="service-row" data-service="gateway">
-                  <div class="service-top">
-                    <span>API gateway</span><span>41%</span>
-                  </div>
-                  <div class="service-track"><span style="width:41%;background:var(--purple)"></span></div>
-                </div>
-                <div class="service-row" data-service="analytics">
-                  <div class="service-top">
-                    <span>Analytics engine</span><span>86%</span>
-                  </div>
-                  <div class="service-track"><span style="width:86%;background:#e7b86c"></span></div>
+                <div class="h-2 rounded-full bg-nexus-raised overflow-hidden">
+                  <div id="aiDetailUtilizationBar" class="h-full rounded-full bg-nexus-accent transition-all duration-300" style="width:72%"></div>
                 </div>
               </div>
             </section>
           </div>
 
-          <section class="card ui-panel activity-card ui-section">
-            <div class="panel-heading ui-section__header">
+          <!-- Model Management -->
+          <section class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">MODEL CONTROL</div>
+            <h2 class="font-display font-bold text-base text-nexus-text mt-1 mb-4">Model Management</h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
               <div>
-                <h3 class="ui-section__title">Recent platform activity</h3>
-                <p class="ui-section__description">Recent platform events</p>
+                <label for="aiModelStrategy" class="block text-xs text-nexus-muted mb-1.5">Inference Strategy</label>
+                <select id="aiModelStrategy" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                  <option value="balanced">Balanced</option>
+                  <option value="low-latency">Low Latency</option>
+                  <option value="high-throughput">High Throughput</option>
+                </select>
               </div>
-              <span class="muted">Last 4 events</span>
+              <div>
+                <label for="aiModelDeploymentTarget" class="block text-xs text-nexus-muted mb-1.5">Deployment Target</label>
+                <select id="aiModelDeploymentTarget" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                  <option value="Production">Production</option>
+                  <option value="Staging">Staging</option>
+                  <option value="Development">Development</option>
+                </select>
+              </div>
             </div>
 
-            <div class="activity-list ui-section__content" id="activityList">
-              <div class="activity-item">
-                <div class="activity-icon">↗</div>
-                <div class="activity-text">
-                  <strong>Pipeline batch completed</strong>
-                  <p>PIPE-EU-2048 · Analytics ingestion</p>
-                </div>
-                <span class="activity-time">2 min ago</span>
-              </div>
-
-              <div class="activity-item">
-                <div class="activity-icon">✳</div>
-                <div class="activity-text">
-                  <strong>Model evaluation recorded</strong>
-                  <p>MOD-ORION-17 · Model evaluation</p>
-                </div>
-                <span class="activity-time">8 min ago</span>
-              </div>
-
-              <div class="activity-item">
-                <div class="activity-icon">⬡</div>
-                <div class="activity-text">
-                  <strong>Regional health check completed</strong>
-                  <p>REG-APAC-06 · Sample service status</p>
-                </div>
-                <span class="activity-time">14 min ago</span>
-              </div>
-
-              <div class="activity-item">
-                <div class="activity-icon">≋</div>
-                <div class="activity-text">
-                  <strong>API event ingested</strong>
-                  <p>EVT-7K2M9 · Sample request record</p>
-                </div>
-                <span class="activity-time">21 min ago</span>
-              </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button id="aiToggleModelButton" type="button" class="h-10 px-4 rounded-xl bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-xs transition">
+                Deactivate Model
+              </button>
+              <button id="aiSaveModelConfig" type="button" class="h-10 px-4 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition">
+                Save Configuration
+              </button>
+              <span id="aiManagementMessage" class="text-xs text-nexus-accent" aria-live="polite">Selected model: Nexus Language Core</span>
             </div>
           </section>
         </section>
 
-        
-<section class="page-view" id="page-analytics">
-
-  <div class="page-heading">
-    <div>
-      <div class="eyebrow">INTELLIGENCE & ANALYTICS</div>
-      <h1>Analytics & Insights</h1>
-      <div class="subtitle">
-        Monitor platform performance, analyze trends
-        and explore operational insights.
-      </div>
-    </div>
-  </div>
-
-  <section class="ui-section">
-
-    <div class="section-heading ui-section__header">
-      <div>
-        <h2 class="ui-section__title">Analytics Overview</h2>
-        <p class="ui-section__description">
-          Key performance indicators and analytical metrics
-        </p>
-      </div>
-
-      <span class="status-pill ui-badge">Sample data</span>
-    </div>
-
-    <div class="metrics ui-section__content">
-
-      <article class="card kpi-card">
-        <div class="metric-label">Total Events</div>
-        <div class="metric-value" id="analyticsTotalEvents">—</div>
-              <div
-  class="kpi-progress"
-  id="analyticsTotalEventsProgress"
-  role="progressbar"
-  aria-label="Total Events progress"
-  aria-valuemin="0"
-  aria-valuemax="100"
-  aria-valuenow="0"
->
-  <div
-    class="kpi-progress__fill"
-    id="analyticsTotalEventsProgressFill"
-  ></div>
-</div>
-        <div class="metric-foot">
-          <span class="muted">Analytics metric</span>
-        </div>
-      </article>
-
-      <article class="card kpi-card">
-        <div class="metric-label">Success Rate</div>
-        <div class="metric-value" id="analyticsSuccessRate">—</div>
-              <div
-  class="kpi-progress"
-  id="analyticsSuccessRateProgress"
-  role="progressbar"
-  aria-label="Success Rate progress"
-  aria-valuemin="0"
-  aria-valuemax="100"
-  aria-valuenow="0"
->
-  <div
-    class="kpi-progress__fill"
-    id="analyticsSuccessRateProgressFill"
-  ></div>
-</div>
-        <div class="metric-foot">
-          <span class="muted">Analytics metric</span>
-        </div>
-      </article>
-
-      <article class="card kpi-card">
-        <div class="metric-label">Average Latency</div>
-        <div class="metric-value" id="analyticsAverageLatency">—</div>
-              <div
-  class="kpi-progress"
-  id="analyticsAverageLatencyProgress"
-  role="progressbar"
-  aria-label="Average Latency performance"
-  aria-valuemin="0"
-  aria-valuemax="100"
-  aria-valuenow="0"
->
-  <div
-    class="kpi-progress__fill"
-    id="analyticsAverageLatencyProgressFill"
-  ></div>
-</div>
-        <div class="metric-foot">
-          <span class="muted">Analytics metric</span>
-        </div>
-      </article>
-
-      <article class="card kpi-card">
-        <div class="metric-label">Failed Events</div>
-        <div class="metric-value" id="analyticsFailedEvents">—</div>
-              <div
-  class="kpi-progress"
-  id="analyticsFailedEventsProgress"
-  role="progressbar"
-  aria-label="Failed Events performance"
-  aria-valuemin="0"
-  aria-valuemax="100"
-  aria-valuenow="0"
->
-  <div
-    class="kpi-progress__fill"
-    id="analyticsFailedEventsProgressFill"
-  ></div>
-</div>
-        <div class="metric-foot">
-          <span class="muted">Analytics metric</span>
-        </div>
-      </article>
-
-    </div>
-
-  </section>
-
-        
-<!-- ========================================
-     PHASE 3 — ANALYTICS & INSIGHTS
-     TASK 2 — EVENTS OVER TIME CHART
-======================================== -->
-
-<section
-  class="ui-section"
-  aria-labelledby="analyticsEventsTrendTitle"
->
-
-  <div class="section-heading ui-section__header">
-
-    <div>
-      <h2
-        class="ui-section__title"
-        id="analyticsEventsTrendTitle"
-      >
-        Events Over Time
-      </h2>
-
-      <p class="ui-section__description">
-        Track event volume across time intervals
-      </p>
-    </div>
-
-    <span class="status-pill ui-badge">
-      Sample data
-    </span>
-
-  </div>
-
-  <div class="ui-section__content">
-
-    <div
-      class="card"
-      id="analyticsEventsTrendPanel"
-    >
-
-      <div
-        id="analyticsEventsTrendChart"
-        role="img"
-        aria-label="Events over time chart"
-      >
-        <p class="muted">
-          Events trend visualization will appear here.
-        </p>
-      </div>
-
-    </div>
-
-  </div>
-
-</section>
-
-        
-<!-- ========================================
-     PHASE 3 — ANALYTICS & INSIGHTS
-     TASK 3 — PERFORMANCE ANALYTICS
-======================================== -->
-
-<section
-  class="ui-section"
-  aria-labelledby="analyticsPerformanceTitle"
->
-
-  <div class="section-heading ui-section__header">
-
-    <div>
-      <h2
-        class="ui-section__title"
-        id="analyticsPerformanceTitle"
-      >
-        Performance Analytics
-      </h2>
-
-      <p class="ui-section__description">
-        Monitor success rate, failure rate and response latency
-      </p>
-    </div>
-
-    <span class="status-pill ui-badge">
-      Sample data
-    </span>
-
-  </div>
-
-  <div class="metrics ui-section__content">
-
-    <article class="card kpi-card">
-      <div class="metric-label">Success Rate</div>
-      <div
-        class="metric-value"
-        id="analyticsPerformanceSuccessRate"
-      >—</div>
-      <div class="metric-foot">
-        <span class="muted">Successful events</span>
-      </div>
-    </article>
-
-    <article class="card kpi-card">
-      <div class="metric-label">Failure Rate</div>
-      <div
-        class="metric-value"
-        id="analyticsPerformanceFailureRate"
-      >—</div>
-      <div class="metric-foot">
-        <span class="muted">Failed events</span>
-      </div>
-    </article>
-
-    <article class="card kpi-card">
-      <div class="metric-label">Average Latency</div>
-      <div
-        class="metric-value"
-        id="analyticsPerformanceLatency"
-      >—</div>
-      <div class="metric-foot">
-        <span class="muted">Average response time</span>
-      </div>
-    </article>
-
-  </div>
-
-</section>
-
-
-
-<!-- ========================================
-     PHASE 3 — TASK 4
-     EVENT DISTRIBUTION
-======================================== -->
-
-<section
-  class="ui-section"
-  aria-labelledby="analyticsDistributionTitle"
->
-
-  <div class="section-heading ui-section__header">
-
-    <div>
-      <h2
-        class="ui-section__title"
-        id="analyticsDistributionTitle"
-      >
-        Event Distribution
-      </h2>
-
-      <p class="ui-section__description">
-        Explore event volume by type and source
-      </p>
-    </div>
-
-    <span class="status-pill ui-badge">
-      Sample data
-    </span>
-
-  </div>
-
-  <div class="ui-section__content">
-
-    <div class="grid-2">
-
-      <article class="card">
-        <h3>Events by Type</h3>
-
-        <p class="muted">
-          Distribution across event categories
-        </p>
-
-        <div
-          id="analyticsEventsByType"
-          role="group"
-          aria-label="Interactive events distribution by type"
-        >
-          <p class="muted">
-            Event type distribution will appear here.
-          </p>
-        </div>
-              <div
-  class="analytics-distribution__detail"
-  aria-live="polite"
->
-  <strong>Type details</strong>
-  <span>Select a category to view its data.</span>
-</div>
-      </article>
-
-      <article class="card">
-        <h3>Events by Source</h3>
-
-        <p class="muted">
-          Distribution across event sources
-        </p>
-
-        <div
-          id="analyticsEventsBySource"
-          role="group"
-          aria-label="Interactive events distribution by source"
-        >
-          <p class="muted">
-            Event source distribution will appear here.
-          </p>
-        </div>
-              <div
-  class="analytics-distribution__detail"
-  aria-live="polite"
->
-  <strong>Source details</strong>
-  <span>Select a source to view its data.</span>
-</div>
-      </article>
-
-    </div>
-
-  </div>
-
-</section>
-
-        
-<!-- ========================================
-     PHASE 3 — TASK 5
-     COMPARATIVE ANALYTICS
-======================================== -->
-
-<section
-  class="ui-section"
-  aria-labelledby="analyticsComparisonTitle"
->
-
-  <div class="section-heading ui-section__header">
-
-    <div>
-      <h2
-        class="ui-section__title"
-        id="analyticsComparisonTitle"
-      >
-        Comparative Analytics
-      </h2>
-
-      <p class="ui-section__description">
-        Compare platform performance across time periods
-      </p>
-    </div>
-
-    <span class="status-pill ui-badge">
-      Sample data
-    </span>
-
-  </div>
-
-  <div class="ui-section__content">
-
-    <div class="card">
-
-      <div class="metric-label">
-        Comparison Period
-      </div>
-
-      <select
-        id="analyticsComparisonRange"
-        aria-label="Select comparison time period"
-      >
-        <option value="24h">Last 24 Hours</option>
-        <option value="7d" selected>Last 7 Days</option>
-        <option value="30d">Last 30 Days</option>
-        <option value="90d">Last 90 Days</option>
-      </select>
-
-    </div>
-
-    <div class="metrics">
-
-      <article class="card kpi-card">
-        <div class="metric-label">
-          Event Volume Change
-        </div>
-
-        <div
-          class="metric-value"
-          id="analyticsComparisonEvents"
-        >—</div>
-
-        <div
-          class="metric-foot muted"
-          id="analyticsComparisonEventsDetail"
-        >Compared with previous period</div>
-      </article>
-
-      <article class="card kpi-card">
-        <div class="metric-label">
-          Success Rate Change
-        </div>
-
-        <div
-          class="metric-value"
-          id="analyticsComparisonSuccess"
-        >—</div>
-
-        <div
-          class="metric-foot muted"
-          id="analyticsComparisonSuccessDetail"
-        >Compared with previous period</div>
-      </article>
-
-      <article class="card kpi-card">
-        <div class="metric-label">
-          Average Latency Change
-        </div>
-
-        <div
-          class="metric-value"
-          id="analyticsComparisonLatency"
-        >—</div>
-
-        <div
-          class="metric-foot muted"
-          id="analyticsComparisonLatencyDetail"
-        >Compared with previous period</div>
-      </article>
-
-    </div>
-
-  </div>
-
-</section>
-        
-
-</section>
-
-
-        
-<section class="page-view" id="page-data">
-
-  <div class="page-heading">
-    <div>
-      <div class="eyebrow">DATA MANAGEMENT</div>
-      <h1>Data Explorer</h1>
-      <div class="subtitle">
-        Explore, inspect and manage platform event records.
-      </div>
-    </div>
-  </div>
-
-  <section class="ui-section">
-
-    <div class="section-heading ui-section__header">
-      <div>
-        <h2 class="ui-section__title">Enterprise Data Grid</h2>
-        <p class="ui-section__description">
-          Structured platform event records
-        </p>
-      </div>
-
-      <span class="status-pill ui-badge">Sample data</span>
-    </div>
-
-    <div class="card ui-panel data-table-panel">
-
-      
-<div class="data-table-toolbar">
-
-  <div class="data-search-control">
-    <label for="dataSearchInput">Search records</label>
-    <input
-      type="search"
-      id="dataSearchInput"
-      placeholder="Search ID, event, type or source..."
-      autocomplete="off"
-    >
-  </div>
-
-  <div class="data-filter-control">
-    <label for="eventTypeFilter">Event type</label>
-    <select id="eventTypeFilter">
-      <option value="all">All event types</option>
-      <option value="Pipeline">Pipeline</option>
-      <option value="Inference">Inference</option>
-      <option value="API Request">API Request</option>
-      <option value="Health Check">Health Check</option>
-      <option value="Data Sync">Data Sync</option>
-      <option value="Evaluation">Evaluation</option>
-      <option value="Access">Access</option>
-      <option value="Analytics">Analytics</option>
-    </select>
-  </div>
-
-  <div class="data-filter-control">
-    <label for="dataStatusFilter">Status</label>
-    <select id="dataStatusFilter">
-      <option value="all">All statuses</option>
-      <option value="Success">Success</option>
-      <option value="Pending">Pending</option>
-      <option value="Failed">Failed</option>
-    </select>
-  </div>
-
-</div>
-
-
-      
-<div class="data-table-meta">
-  <span id="dataRecordCount">0 records</span>
-  <span>Event records</span>
-
-  <button
-    type="button"
-    class="ui-button data-export-button"
-    id="exportDataCSV"
-  >
-    Export CSV
-  </button>
-</div>
-
-
-      <div class="data-table-wrapper">
-
-        <table class="data-table" aria-label="Platform event records">
-
-          <thead>
-            <tr>
-              
-<th scope="col" class="sortable" data-sort="id">
-  Record ID <span class="sort-indicator">↕</span>
-</th>
-<th scope="col" class="sortable" data-sort="name">
-  Event Name <span class="sort-indicator">↕</span>
-</th>
-<th scope="col" class="sortable" data-sort="type">
-  Event Type <span class="sort-indicator">↕</span>
-</th>
-<th scope="col" class="sortable" data-sort="source">
-  Source <span class="sort-indicator">↕</span>
-</th>
-<th scope="col" class="sortable" data-sort="status">
-  Status <span class="sort-indicator">↕</span>
-</th>
-<th scope="col" class="sortable" data-sort="timestamp">
-  Timestamp <span class="sort-indicator">↕</span>
-</th>
-
-            </tr>
-          </thead>
-
-          <tbody id="dataTableBody">
-          </tbody>
-
-        </table>
-
-      </div>
-
-            
-<div class="data-pagination">
-
-  <div class="pagination-info">
-    <span id="paginationInfo">Showing 0–0 of 0 records</span>
-  </div>
-
-  <div class="pagination-controls">
-
-    <div class="page-size-control">
-      <label for="pageSizeSelect">Rows</label>
-
-      <select id="pageSizeSelect">
-        <option value="5">5</option>
-        <option value="10">10</option>
-        <option value="20">20</option>
-      </select>
-    </div>
-
-    <button
-      type="button"
-      class="ui-button pagination-button"
-      id="previousPageBtn"
-      disabled
-    >
-      Previous
-    </button>
-
-    <span id="currentPageInfo">Page 1 of 1</span>
-
-    <button
-      type="button"
-      class="ui-button pagination-button"
-      id="nextPageBtn"
-      disabled
-    >
-      Next
-    </button>
-
-  </div>
-
-</div>
-
-
-    </div>
-
-          
-<!-- ========================================
-     PHASE 3 — RECORD DETAIL PANEL
-     TASK 5 — DRILL-DOWN ANALYSIS
-======================================== -->
-
-<dialog
-  class="record-detail-dialog"
-  id="recordDetailDialog"
-  aria-labelledby="recordDetailTitle"
->
-  <div class="record-detail-panel">
-
-    <div class="record-detail-header">
-      <div>
-        <div class="eyebrow">RECORD INSPECTION</div>
-        <h2 id="recordDetailTitle">Event Details</h2>
-        <p>Complete event record information</p>
-      </div>
-
-      <button
-        type="button"
-        class="record-detail-close"
-        id="closeRecordDetail"
-        aria-label="Close record details"
-      >
-        &times;
-      </button>
-    </div>
-
-    <div class="record-detail-content">
-
-      <div class="record-detail-item">
-        <span>Record ID</span>
-        <strong id="detailRecordId">—</strong>
-      </div>
-
-      <div class="record-detail-item">
-        <span>Event Name</span>
-        <strong id="detailEventName">—</strong>
-      </div>
-
-      <div class="record-detail-item">
-        <span>Event Type</span>
-        <strong id="detailEventType">—</strong>
-      </div>
-
-      <div class="record-detail-item">
-        <span>Source</span>
-        <strong id="detailEventSource">—</strong>
-      </div>
-
-      <div class="record-detail-item">
-        <span>Status</span>
-        <strong id="detailEventStatus">—</strong>
-      </div>
-
-      <div class="record-detail-item">
-        <span>Timestamp</span>
-        <strong id="detailEventTimestamp">—</strong>
-      </div>
-
-    </div>
-
-    <div class="record-detail-footer">
-      <span>Event Record Inspection</span>
-      <span class="ui-badge">Read only</span>
-    </div>
-
-  </div>
-</dialog>
-
-
-  </section>
-
-</section>
-              
-
-        <section class="page-view" id="page-infrastructure">
-          <div class="eyebrow">OBSERVABILITY</div>
-          <h1>Infrastructure</h1>
-          <div class="card placeholder-panel">
-            <div>
-              <h2>Infrastructure Monitor</h2>
-              <p>Service inventory, health indicators, latency and
-                simulated incident tracking will be built in Phase 4.</p>
-            </div>
-          </div>
-        </section>
-
-        
-<section class="page-view" id="page-ai">
-
-  <div class="eyebrow">MODEL OPERATIONS</div>
-  <h1>AI Intelligence</h1>
-
-  <div class="ai-page-intro">
-    <div>
-      <h2>AI Models Overview</h2>
-      <p>Monitor model availability, performance and deployment activity.</p>
-    </div>
-    <span class="ai-environment-status">
-      <span></span> Model environment
-    </span>
-  </div>
-
-  <!-- AI MODELS OVERVIEW -->
-
-  <section class="ai-overview-grid" aria-label="AI model overview">
-
-    <article class="kpi-card ai-kpi-card">
-      <div class="ai-kpi-label">Total Models</div>
-      <div class="ai-kpi-value" id="aiTotalModels">6</div>
-      <div class="ai-kpi-foot">Registered models</div>
-    </article>
-
-    <article class="kpi-card ai-kpi-card">
-      <div class="ai-kpi-label">Active Models</div>
-      <div class="ai-kpi-value" id="aiActiveModels">4</div>
-      <div class="ai-kpi-foot">Currently active</div>
-    </article>
-
-    <article class="kpi-card ai-kpi-card">
-      <div class="ai-kpi-label">Inactive Models</div>
-      <div class="ai-kpi-value" id="aiInactiveModels">2</div>
-      <div class="ai-kpi-foot">Not serving requests</div>
-    </article>
-
-    <article class="kpi-card ai-kpi-card">
-      <div class="ai-kpi-label">Model Health</div>
-      <div class="ai-kpi-value" id="aiModelHealth">98.6%</div>
-      <div class="ai-kpi-foot">Aggregate health score</div>
-    </article>
-
-  </section>
-
-
-  <!-- MODEL AVAILABILITY OVERVIEW -->
-
-  <section class="ui-panel ai-panel ai-availability-panel">
-
-    <div class="ai-section-heading">
-      <div>
-        <div class="eyebrow">AVAILABILITY MONITORING</div>
-        <h2>Model Availability</h2>
-        <p>Monitor the current availability of registered AI models.</p>
-      </div>
-    </div>
-
-    <div class="ai-availability-grid">
-
-      <div class="ai-availability-item">
-        <span>Available</span>
-        <strong id="aiAvailableModels">0</strong>
-      </div>
-
-      <div class="ai-availability-item">
-        <span>Limited</span>
-        <strong id="aiLimitedModels">0</strong>
-      </div>
-
-      <div class="ai-availability-item">
-        <span>Unavailable</span>
-        <strong id="aiUnavailableModels">0</strong>
-      </div>
-
-    </div>
-
-  </section>
-
-
-  <!-- MODEL REGISTRY -->
-
-  <section class="ui-panel ai-panel">
-
-    <div class="ai-section-heading">
-      <div>
-        <div class="eyebrow">MODEL CATALOG</div>
-        <h2>Model Registry</h2>
-        <p>Browse and manage registered AI models.</p>
-      </div>
-      <span class="ui-badge">Model Registry</span>
-    </div>
-
-    <div class="ai-registry-toolbar">
-
-      <input
-        type="search"
-        id="aiModelSearch"
-        placeholder="Search models..."
-        aria-label="Search AI models"
-      >
-
-      <select id="aiModelStatusFilter" aria-label="Filter by model status">
-        <option value="all">All statuses</option>
-        <option value="Active">Active</option>
-        <option value="Inactive">Inactive</option>
-      </select>
-
-      <select id="aiModelProviderFilter" aria-label="Filter by provider">
-        <option value="all">All providers</option>
-        <option value="OpenAI">OpenAI</option>
-        <option value="Anthropic">Anthropic</option>
-        <option value="Google">Google</option>
-        <option value="Northstar AI">Northstar AI</option>
-      </select>
-
-    </div>
-
-    <div class="ai-table-wrapper">
-      <table class="ai-model-table">
-
-        <thead>
-          <tr>
-            <th>Model</th>
-            <th>Provider</th>
-            <th>Version</th>
-            <th>Type</th>
-            <th>Status</th>
-            <th>Availability</th>
-            <th>Deployment</th>
-          </tr>
-        </thead>
-
-        <tbody id="aiModelsTableBody"></tbody>
-
-      </table>
-    </div>
-
-    <div class="ai-registry-footer">
-      <span id="aiModelRecordCount">6 models</span>
-      <span>Select a model to inspect its details</span>
-    </div>
-
-  </section>
-
-
-  <!-- MODEL DETAILS AND PERFORMANCE -->
-
-  <div class="ai-workspace-grid">
-
-    <section class="ui-panel ai-panel">
-
-      <div class="ai-section-heading">
-        <div>
-          <div class="eyebrow">MODEL INSPECTION</div>
-          <h2>Model Details</h2>
-        </div>
-        <span class="ui-badge" id="aiDetailStatus">Active</span>
-      </div>
-
-      <div id="aiModelDetails">
-
-        <div class="ai-detail-primary">
-          <h3 id="aiDetailName">Nexus Language Core</h3>
-          <p id="aiDetailDescription">
-            General-purpose language model for platform workloads.
-          </p>
-        </div>
-
-        <div class="ai-detail-list">
-          <div><span>Model ID</span><strong id="aiDetailId">NXC-MOD-001</strong></div>
-          <div><span>Provider</span><strong id="aiDetailProvider">Northstar AI</strong></div>
-          <div><span>Version</span><strong id="aiDetailVersion">2.4.1</strong></div>
-          <div><span>Model Type</span><strong id="aiDetailType">Language</strong></div>
-          <div><span>Deployment</span><strong id="aiDetailDeployment">Production</strong></div>
-          <div><span>Availability</span><strong id="aiDetailAvailability">Available</strong></div>
-        </div>
-
-      </div>
-
-    </section>
-
-
-    <section class="ui-panel ai-panel">
-
-      <div class="ai-section-heading">
-        <div>
-          <div class="eyebrow">LIVE SIMULATION</div>
-          <h2>Model Performance</h2>
-        </div>
-        <span class="ui-badge">Sample metrics</span>
-      </div>
-
-      <div class="ai-performance-grid">
-
-        <div class="ai-performance-item">
-          <span>Requests</span>
-          <strong id="aiDetailRequests">128,450</strong>
-        </div>
-
-        <div class="ai-performance-item">
-          <span>Avg. Response Time</span>
-          <strong id="aiDetailResponseTime">168 ms</strong>
-        </div>
-
-        <div class="ai-performance-item">
-          <span>Avg. Latency</span>
-          <strong id="aiDetailLatency">142 ms</strong>
-        </div>
-
-        <div class="ai-performance-item">
-          <span>Success Rate</span>
-          <strong id="aiDetailSuccess">99.4%</strong>
-        </div>
-
-        <div class="ai-performance-item">
-          <span>Error Rate</span>
-          <strong id="aiDetailError">0.6%</strong>
-        </div>
-
-      </div>
-
-      <div class="ai-utilization-heading">
-        <span>Resource Utilization</span>
-        <strong id="aiDetailUtilization">72%</strong>
-      </div>
-
-      <div class="ai-utilization-track">
-        <span id="aiDetailUtilizationBar"></span>
-      </div>
-
-    </section>
-
-  </div>
-
-
-  <!-- MODEL MANAGEMENT -->
-
-  <section class="ui-panel ai-panel ai-management-panel">
-
-    <div class="ai-section-heading">
-      <div>
-        <div class="eyebrow">MODEL CONTROL</div>
-        <h2>Model Management</h2>
-        <p>Manage model status and simulated configuration.</p>
-      </div>
-    </div>
-
-    <div class="ai-management-grid">
-
-      <div class="ai-config-field">
-        <label for="aiModelStrategy">Inference Strategy</label>
-        <select id="aiModelStrategy">
-          <option value="balanced">Balanced</option>
-          <option value="low-latency">Low Latency</option>
-          <option value="high-throughput">High Throughput</option>
-        </select>
-      </div>
-
-      <div class="ai-config-field">
-        <label for="aiModelDeploymentTarget">Deployment Target</label>
-        <select id="aiModelDeploymentTarget">
-          <option value="Production">Production</option>
-          <option value="Staging">Staging</option>
-          <option value="Development">Development</option>
-        </select>
-      </div>
-
-    </div>
-
-    <div class="ai-management-actions">
-
-      <button class="ui-button" id="aiToggleModelButton" type="button">
-        Deactivate Model
-      </button>
-
-      <button class="ui-button" id="aiSaveModelConfig" type="button">
-        Save Configuration
-      </button>
-
-      <span id="aiManagementMessage" aria-live="polite">
-        Select a model to manage its configuration.
-      </span>
-
-    </div>
-
-    <p class="ai-simulation-note">
-      Management actions currently update simulated interface data.
-      No external AI provider or production deployment is connected.
-    </p>
-
-  </section>
-
-</section>
-
-
+        <!-- =============================================================== -->
+        <!-- PAGE 6: API & EVENT LOGS (NEWLY COMPLETED)                      -->
+        <!-- =============================================================== -->
         <section class="page-view" id="page-logs">
-          <div class="eyebrow">DEVELOPER OPERATIONS</div>
-          <h1>API & Event Logs</h1>
-          <div class="card placeholder-panel">
-            <div>
-              <h2>Event Intelligence</h2>
-              <p>Searchable synthetic logs, event details and request
-                diagnostics will be implemented in Phase 3 and Phase 4.</p>
+          <div class="mb-7">
+            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">DEVELOPER OPERATIONS</div>
+            <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">API &amp; Event Logs</h1>
+            <p class="text-nexus-muted text-sm mt-1.5">Monitor API traffic, inspect request outcomes and investigate response diagnostics.</p>
+          </div>
+
+          <!-- 4 API KPIs -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Total Requests</div>
+              <div id="apiTotalRequests" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">20</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">All recorded requests</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Successful Requests</div>
+              <div id="apiSuccessfulRequests" class="font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">HTTP 2xx responses</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Failed Requests</div>
+              <div id="apiFailedRequests" class="font-display font-bold text-2xl sm:text-3xl text-nexus-danger tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">HTTP 4xx &amp; 5xx responses</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Average Response Time</div>
+              <div id="apiAverageResponseTime" class="font-display font-bold text-2xl sm:text-3xl text-nexus-blue tabular-nums mt-2">0 ms</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Across recorded requests</div>
+            </article>
+          </div>
+
+          <!-- API Logs Table -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border shadow-lg overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-nexus-border grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input id="apiLogSearch" type="search" placeholder="Search endpoint or client..." class="h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent" />
+              <select id="apiMethodFilter" class="nexus-select h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                <option value="all">All Methods</option>
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+              </select>
+              <select id="apiStatusFilter" class="nexus-select h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                <option value="all">All HTTP Statuses</option>
+                <option value="2xx">2xx Success</option>
+                <option value="4xx">4xx Client Error</option>
+                <option value="5xx">5xx Server Error</option>
+              </select>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[760px] text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-white/[0.02] border-b border-nexus-border text-[10px] font-bold uppercase tracking-wider text-nexus-muted">
+                    <th class="px-4 py-3.5">Timestamp</th>
+                    <th class="px-4 py-3.5">Method</th>
+                    <th class="px-4 py-3.5">Endpoint</th>
+                    <th class="px-4 py-3.5">HTTP Status</th>
+                    <th class="px-4 py-3.5">Latency</th>
+                    <th class="px-4 py-3.5">Client</th>
+                  </tr>
+                </thead>
+                <tbody id="apiLogsTableBody" class="divide-y divide-nexus-border/60"></tbody>
+              </table>
             </div>
           </div>
         </section>
 
+        <!-- =============================================================== -->
+        <!-- PAGE 7: TEAMS & ACCESS (NEWLY COMPLETED)                        -->
+        <!-- =============================================================== -->
         <section class="page-view" id="page-team">
-          <div class="eyebrow">GOVERNANCE</div>
-          <h1>Teams & Access</h1>
-          <div class="card placeholder-panel">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
             <div>
-              <h2>Workspace Governance</h2>
-              <p>Team directories and role management will be developed
-                after the core platform is in place.</p>
+              <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">GOVERNANCE</div>
+              <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Teams &amp; Access</h1>
+              <p class="text-nexus-muted text-sm mt-1.5">Manage workspace members, roles, and access permissions for Northstar Labs.</p>
+            </div>
+            <button id="openInviteModalBtn" type="button" class="h-10 px-4 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs inline-flex items-center justify-center gap-1.5 transition shrink-0">
+              + Invite Member
+            </button>
+          </div>
+
+          <!-- 3 Team KPIs -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Total Members</div>
+              <div id="teamTotalMembers" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Northstar Labs workspace</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Active Admins</div>
+              <div id="teamActiveAdmins" class="font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Owners &amp; Administrators</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Pending Invites</div>
+              <div id="teamPendingInvites" class="font-display font-bold text-2xl sm:text-3xl text-nexus-amber tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Awaiting acceptance</div>
+            </article>
+          </div>
+
+          <!-- Member Directory -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border shadow-lg overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-nexus-border flex flex-col sm:flex-row gap-3">
+              <input id="teamSearchInput" type="search" placeholder="Search member name or email..." class="flex-1 h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent" />
+              <select id="teamRoleFilter" class="nexus-select h-10 sm:w-48 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                <option value="all">All Roles</option>
+                <option value="Owner">Owner</option>
+                <option value="Admin">Admin</option>
+                <option value="Engineer">Engineer</option>
+                <option value="Analyst">Analyst</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[680px] text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-white/[0.02] border-b border-nexus-border text-[10px] font-bold uppercase tracking-wider text-nexus-muted">
+                    <th class="px-5 py-3.5">Member</th>
+                    <th class="px-5 py-3.5">Role</th>
+                    <th class="px-5 py-3.5">Status</th>
+                    <th class="px-5 py-3.5">Last Active</th>
+                  </tr>
+                </thead>
+                <tbody id="teamTableBody" class="divide-y divide-nexus-border/60"></tbody>
+              </table>
             </div>
           </div>
         </section>
 
+        <!-- =============================================================== -->
+        <!-- PAGE 8: SETTINGS (NEWLY COMPLETED)                              -->
+        <!-- =============================================================== -->
         <section class="page-view" id="page-settings">
-          <div class="eyebrow">CONFIGURATION</div>
-          <h1>Settings</h1>
-          <div class="card placeholder-panel">
-            <div>
-              <h2>Platform Settings</h2>
-              <p>Preferences, workspace configuration and integration
-                controls will be added in later phases.</p>
+          <div class="mb-7">
+            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">CONFIGURATION</div>
+            <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Settings</h1>
+            <p class="text-nexus-muted text-sm mt-1.5">Workspace profile, alerting preferences, and API security keys.</p>
+          </div>
+
+          <div class="space-y-5 max-w-4xl">
+            <!-- Workspace Profile -->
+            <section class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6">
+              <h2 class="font-display font-bold text-base text-nexus-text mb-4">Workspace Profile</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="settingsWorkspaceName" class="block text-xs text-nexus-muted mb-1.5">Workspace Name</label>
+                  <input id="settingsWorkspaceName" type="text" value="Northstar Labs" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                </div>
+                <div>
+                  <label for="settingsWorkspaceId" class="block text-xs text-nexus-muted mb-1.5">Workspace ID</label>
+                  <input id="settingsWorkspaceId" type="text" value="ws_northstar_9f42a" readonly class="w-full h-10 px-3.5 rounded-xl bg-nexus-bg border border-nexus-border text-nexus-muted text-xs cursor-not-allowed" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="settingsRegion" class="block text-xs text-nexus-muted mb-1.5">Primary Data Region</label>
+                  <select id="settingsRegion" class="nexus-select w-full sm:w-72 h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="eu-west-1" selected>EU-West (Frankfurt / Primary)</option>
+                    <option value="us-east-1">US-East (Virginia)</option>
+                    <option value="ap-south-1">APAC (Singapore)</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            <!-- Notifications & Alerts -->
+            <section class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6">
+              <h2 class="font-display font-bold text-base text-nexus-text mb-4">Notifications &amp; Alerts</h2>
+              <div class="divide-y divide-nexus-border/60">
+                <div class="py-3.5 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="text-sm font-semibold text-nexus-text">Incident Alerts</div>
+                    <div class="text-xs text-nexus-muted">Notify admins immediately when any cluster status becomes degraded.</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" class="toggle-checkbox sr-only" checked />
+                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5">
+                      <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="py-3.5 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="text-sm font-semibold text-nexus-text">Weekly Intelligence Digest</div>
+                    <div class="text-xs text-nexus-muted">Send weekly platform throughput and SLO summaries every Monday.</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" class="toggle-checkbox sr-only" checked />
+                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5">
+                      <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="py-3.5 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="text-sm font-semibold text-nexus-text">Model Health Warnings</div>
+                    <div class="text-xs text-nexus-muted">Trigger alerts when AI model latency exceeds 250 ms or error rate rises.</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" class="toggle-checkbox sr-only" />
+                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5">
+                      <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </section>
+
+            <!-- API & Security -->
+            <section class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6">
+              <h2 class="font-display font-bold text-base text-nexus-text mb-4">API &amp; Security</h2>
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <input id="apiKeyInput" type="text" readonly value="nxc_live_98a4••••••••••••7c21" class="flex-1 h-10 px-3.5 rounded-xl bg-nexus-bg border border-nexus-border text-nexus-text font-mono text-xs" />
+                <div class="flex gap-2">
+                  <button id="copyApiKeyBtn" type="button" class="h-10 px-4 rounded-xl bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-xs transition">Copy Key</button>
+                  <button id="regenApiKeyBtn" type="button" class="h-10 px-4 rounded-xl bg-nexus-danger/10 hover:bg-nexus-danger/20 border border-nexus-danger/30 text-nexus-danger font-semibold text-xs transition">Regenerate</button>
+                </div>
+              </div>
+            </section>
+
+            <div class="flex justify-end">
+              <button id="saveSettingsBtn" type="button" class="h-11 px-6 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition">
+                Save Changes
+              </button>
             </div>
           </div>
         </section>
 
-        <footer class="footer">
+        <!-- FOOTER -->
+        <footer class="mt-10 pt-5 pb-4 border-t border-nexus-border flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <span>NEXUS CORE · Enterprise Intelligence</span>
-          <span>Workspace Platform</span>
+          <span>Workspace Platform · Northstar Labs</span>
         </footer>
-
-      </div>
-    </main>
+      </main>
+    </div>
   </div>
 
-  <script src="script.js"></script>
+  <!-- ===================================================================== -->
+  <!-- MODALS (NO alert() USED)                                              -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. Help Modal -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-nexus-panel border border-nexus-border p-6 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">WORKSPACE INFO</div>
+          <h3 class="font-display font-bold text-lg text-nexus-text mt-1">NEXUS CORE | Enterprise Intelligence</h3>
+        </div>
+        <button data-close-modal="helpModal" class="w-8 h-8 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text hover:text-nexus-accent">&times;</button>
+      </div>
+      <p class="text-xs text-nexus-muted leading-relaxed mb-5">
+        Active Workspace: <strong class="text-nexus-text">Northstar Labs</strong>. This interactive enterprise dashboard currently displays synchronized simulated metrics across Overview, Analytics, Data Explorer, Infrastructure, AI Intelligence, API Logs, Teams, and Settings.
+      </p>
+      <div class="flex justify-end">
+        <button data-close-modal="helpModal" class="h-9 px-4 rounded-xl bg-nexus-accent text-[#06201b] font-bold text-xs">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Data Explorer Record Inspection Modal -->
+  <div id="recordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-nexus-panel border border-nexus-border p-6 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 pb-4 border-b border-nexus-border">
+        <div>
+          <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">RECORD INSPECTION</div>
+          <h3 class="font-display font-bold text-lg text-nexus-text mt-1">Event Details</h3>
+        </div>
+        <button data-close-modal="recordModal" class="w-8 h-8 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text hover:text-nexus-accent">&times;</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 py-5 text-xs">
+        <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="block text-[10px] text-nexus-muted uppercase">Record ID</span><strong id="detailRecordId" class="block text-nexus-text mt-1">—</strong></div>
+        <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="block text-[10px] text-nexus-muted uppercase">Event Name</span><strong id="detailEventName" class="block text-nexus-text mt-1">—</strong></div>
+        <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="block text-[10px] text-nexus-muted uppercase">Event Type</span><strong id="detailEventType" class="block text-nexus-text mt-1">—</strong></div>
+        <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="block text-[10px] text-nexus-muted uppercase">Source</span><strong id="detailEventSource" class="block text-nexus-text mt-1">—</strong></div>
+        <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="block text-[10px] text-nexus-muted uppercase">Status</span><strong id="detailEventStatus" class="block text-nexus-text mt-1">—</strong></div>
+        <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="block text-[10px] text-nexus-muted uppercase">Timestamp</span><strong id="detailEventTimestamp" class="block text-nexus-text mt-1">—</strong></div>
+      </div>
+      <div class="pt-3 border-t border-nexus-border flex items-center justify-between text-[11px] text-nexus-muted">
+        <span>Event Record Inspection</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-nexus-raised border border-nexus-border">Read only</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. API Request Diagnostics Modal -->
+  <div id="apiLogModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xl rounded-2xl bg-nexus-panel border border-nexus-border p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 pb-4 border-b border-nexus-border">
+        <div>
+          <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">REQUEST DIAGNOSTICS</div>
+          <h3 id="apiModalTitle" class="font-display font-bold text-base text-nexus-text mt-1">POST /v1/inference</h3>
+        </div>
+        <button data-close-modal="apiLogModal" class="w-8 h-8 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text hover:text-nexus-accent">&times;</button>
+      </div>
+      <div class="py-4 space-y-4 text-xs">
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="text-[10px] text-nexus-muted block">Status</span><strong id="apiModalStatus" class="text-nexus-accent">200 OK</strong></div>
+          <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="text-[10px] text-nexus-muted block">Latency</span><strong id="apiModalLatency" class="text-nexus-text">142 ms</strong></div>
+          <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="text-[10px] text-nexus-muted block">Client</span><strong id="apiModalClient" class="text-nexus-text">sdk-node</strong></div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Response Headers</div>
+          <pre id="apiModalHeaders" class="p-3.5 rounded-xl bg-nexus-bg border border-nexus-border text-[11px] text-slate-300 overflow-x-auto font-mono"></pre>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Simulated JSON Payload</div>
+          <pre id="apiModalPayload" class="p-3.5 rounded-xl bg-nexus-bg border border-nexus-border text-[11px] text-nexus-accent overflow-x-auto font-mono"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Invite Member Modal -->
+  <div id="inviteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-nexus-panel border border-nexus-border p-6 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">WORKSPACE ACCESS</div>
+          <h3 class="font-display font-bold text-lg text-nexus-text mt-1">Invite Team Member</h3>
+        </div>
+        <button data-close-modal="inviteModal" class="w-8 h-8 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text hover:text-nexus-accent">&times;</button>
+      </div>
+      <form id="inviteMemberForm" class="space-y-4">
+        <div>
+          <label for="inviteName" class="block text-xs text-nexus-muted mb-1.5">Full Name</label>
+          <input id="inviteName" type="text" required placeholder="e.g., Elena Vance" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+        </div>
+        <div>
+          <label for="inviteEmail" class="block text-xs text-nexus-muted mb-1.5">Work Email</label>
+          <input id="inviteEmail" type="email" required placeholder="elena@northstarlabs.io" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+        </div>
+        <div>
+          <label for="inviteRole" class="block text-xs text-nexus-muted mb-1.5">Role</label>
+          <select id="inviteRole" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+            <option value="Engineer">Engineer</option>
+            <option value="Analyst">Analyst</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2.5 pt-2">
+          <button type="button" data-close-modal="inviteModal" class="h-10 px-4 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs font-semibold">Cancel</button>
+          <button type="submit" class="h-10 px-4 rounded-xl bg-nexus-accent text-[#06201b] text-xs font-bold">Send Invite</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Inline Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-[#142722] border border-nexus-accent/40 text-nexus-accent text-xs font-semibold shadow-2xl"></div>
+
+  <!-- ===================================================================== -->
+  <!-- SELF-CONTAINED APPLICATION JAVASCRIPT                                 -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------------------------------------------------------
+      // HELPERS: Toast & Modal Controls
+      // -------------------------------------------------------------------
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+      ['helpModal', 'recordModal', 'apiLogModal', 'inviteModal'].forEach((id) => {
+        const modal = document.getElementById(id);
+        if (modal) {
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal(id);
+          });
+        }
+      });
+
+      document.getElementById('helpButton').addEventListener('click', () => openModal('helpModal'));
+
+      // -------------------------------------------------------------------
+      // 1. SIDEBAR & PAGE NAVIGATION
+      // -------------------------------------------------------------------
+      const sidebar = document.getElementById('sidebar');
+      const sidebarOverlay = document.getElementById('sidebarOverlay');
+      const menuToggle = document.getElementById('menuToggle');
+      const breadcrumb = document.getElementById('breadcrumb');
+      const navButtons = document.querySelectorAll('.nav-btn[data-page]');
+      const pages = document.querySelectorAll('.page-view');
+
+      function closeSidebar() {
+        sidebar.classList.add('-translate-x-full');
+        sidebarOverlay.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        menuToggle.setAttribute('aria-expanded', 'false');
+      }
+      function openSidebar() {
+        sidebar.classList.remove('-translate-x-full');
+        sidebarOverlay.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        menuToggle.setAttribute('aria-expanded', 'true');
+      }
+
+      menuToggle.addEventListener('click', () => {
+        if (sidebar.classList.contains('-translate-x-full')) openSidebar();
+        else closeSidebar();
+      });
+      sidebarOverlay.addEventListener('click', closeSidebar);
+
+      // Escape key closes sidebar & modals
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeSidebar();
+          ['helpModal', 'recordModal', 'apiLogModal', 'inviteModal'].forEach(closeModal);
+        }
+      });
+
+      // Left swipe to close mobile sidebar
+      let touchStartX = 0, touchStartY = 0;
+      document.addEventListener('touchstart', (e) => {
+        if (sidebar.classList.contains('-translate-x-full')) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+      document.addEventListener('touchend', (e) => {
+        if (sidebar.classList.contains('-translate-x-full')) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (dx < -65 && Math.abs(dx) > Math.abs(dy) * 1.2) closeSidebar();
+      }, { passive: true });
+
+      function navigateTo(pageName, activeBtn) {
+        const target = document.getElementById('page-' + pageName);
+        if (!target) return;
+        pages.forEach((p) => p.classList.toggle('active', p === target));
+        navButtons.forEach((btn) => {
+          const isAct = btn === activeBtn;
+          btn.classList.toggle('active', isAct);
+          if (isAct) {
+            btn.className = 'nav-btn active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-[#24463e] bg-[#142722] text-nexus-accent';
+            btn.setAttribute('aria-current', 'page');
+          } else {
+            btn.className = 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text';
+            btn.removeAttribute('aria-current');
+          }
+        });
+        breadcrumb.textContent = activeBtn.querySelector('span:last-child').textContent.trim();
+        closeSidebar();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      navButtons.forEach((btn) => {
+        btn.addEventListener('click', () => navigateTo(btn.dataset.page, btn));
+      });
+
+      // -------------------------------------------------------------------
+      // 2. OVERVIEW & SHARED ANALYTICS ENGINE
+      // -------------------------------------------------------------------
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const timeRangeSelect = document.getElementById('timeRangeSelect');
+      const refreshButton = document.getElementById('refreshButton');
+      const chartCaption = document.getElementById('chartCaption');
+      const chartTooltip = document.getElementById('chartTooltip');
+      const chartBars = document.querySelectorAll('.overview-bar');
+      const activityList = document.getElementById('activityList');
+
+      const overviewData = {
+        '24h': { events: [2.40, 2.60], success: [99.90, 99.99], latency: [78, 92], workloads: [130, 165], labels: ['01:00', '05:00', '09:00', '13:00', '17:00', '21:00'] },
+        '7d':  { events: [16.5, 17.5], success: [99.90, 99.99], latency: [78, 94], workloads: [130, 165], labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] },
+        '30d': { events: [70, 74],     success: [99.89, 99.99], latency: [80, 96], workloads: [130, 165], labels: ['Day 1', 'Day 6', 'Day 12', 'Day 18', 'Day 24', 'Day 30'] },
+        '90d': { events: [210, 225],   success: [99.88, 99.99], latency: [80, 98], workloads: [130, 165], labels: ['Wk 1', 'Wk 3', 'Wk 5', 'Wk 7', 'Wk 9', 'Wk 12'] }
+      };
+
+      const overviewRangeMetrics = {};
+      const previousOverviewRangeMetrics = {};
+      const comparativeBaselineCache = {};
+
+      Object.keys(overviewData).forEach((key) => {
+        const r = overviewData[key];
+        overviewRangeMetrics[key] = {
+          totalEvents: Number(rand(r.events[0], r.events[1]).toFixed(2)) * 1000000,
+          successRate: Number(rand(r.success[0], r.success[1]).toFixed(2)),
+          averageLatency: Math.floor(rand(r.latency[0], r.latency[1])),
+          workloads: Math.floor(rand(r.workloads[0], r.workloads[1]))
+        };
+      });
+
+      let isInitialLoad = true;
+
+      function updateOverviewAndAnalytics() {
+        const rangeKey = timeRangeSelect.value;
+        const r = overviewData[rangeKey];
+        if (!r) return;
+
+        previousOverviewRangeMetrics[rangeKey] = { ...overviewRangeMetrics[rangeKey] };
+
+        const eventsM = Number(rand(r.events[0], r.events[1]).toFixed(2));
+        const totalEvents = eventsM * 1000000;
+        const successRate = Number(rand(r.success[0], r.success[1]).toFixed(2));
+        const latency = Math.floor(rand(r.latency[0], r.latency[1]));
+        const workloads = Math.floor(rand(r.workloads[0], r.workloads[1]));
+
+        overviewRangeMetrics[rangeKey] = { totalEvents, successRate, averageLatency: latency, workloads };
+
+        // Update Overview KPIs
+        document.getElementById('metricEvents').textContent = eventsM.toFixed(2) + 'M';
+        document.getElementById('eventsTrend').textContent = '↗ ' + rand(8, 15).toFixed(1) + '%';
+        document.getElementById('eventsProgress').style.width = rand(65, 92).toFixed(0) + '%';
+
+        document.getElementById('metricSuccess').textContent = successRate.toFixed(2) + '%';
+        document.getElementById('successProgress').style.width = successRate + '%';
+
+        document.getElementById('metricLatency').textContent = latency + ' ms';
+        document.getElementById('latencyTrend').textContent = '−' + rand(5, 12).toFixed(1) + '%';
+        document.getElementById('latencyProgress').style.width = rand(30, 55).toFixed(0) + '%';
+
+        document.getElementById('metricWorkloads').textContent = workloads;
+        document.getElementById('workloadsProgress').style.width = rand(52, 82).toFixed(0) + '%';
+
+        // Update Overview Chart Bars
+        const weights = Array.from({ length: 12 }, () => rand(0.5, 1.5));
+        const wSum = weights.reduce((a, b) => a + b, 0);
+        const counts = weights.map((w) => Math.round((totalEvents * w) / wSum));
+        const maxC = Math.max(...counts);
+
+        chartBars.forEach((bar, i) => {
+          bar.style.height = Math.max(22, (counts[i] / maxC) * 100) + '%';
+          bar.dataset.events = counts[i];
+        });
+        chartCaption.innerHTML = r.labels.map((l) => `<span>${l}</span>`).join('');
+
+        // Update Workload Utilization
+        const wl = {
+          inference: Math.floor(rand(65, 86)),
+          pipelines: Math.floor(rand(45, 72)),
+          gateway: Math.floor(rand(30, 55)),
+          analytics: Math.floor(rand(70, 92))
+        };
+        Object.entries(wl).forEach(([k, pct]) => {
+          const row = document.querySelector(`.service-row[data-service="${k}"]`);
+          if (!row) return;
+          row.querySelector('.service-pct').textContent = pct + '%';
+          row.querySelector('.service-fill').style.width = pct + '%';
+        });
+
+        // Update Activity List
+        const actTemplates = [
+          { icon: '↗', title: 'Pipeline batch completed', prefix: 'PIPE', desc: 'Analytics ingestion' },
+          { icon: '✳', title: 'Model evaluation recorded', prefix: 'MOD', desc: 'Model evaluation' },
+          { icon: '⬡', title: 'Regional health check completed', prefix: 'REG', desc: 'Service status check' },
+          { icon: '≋', title: 'API event ingested', prefix: 'EVT', desc: 'Gateway request record' }
+        ];
+        const mins = [Math.floor(rand(1, 4)), Math.floor(rand(5, 10)), Math.floor(rand(11, 18)), Math.floor(rand(19, 30))];
+        activityList.innerHTML = actTemplates.map((t, i) => {
+          const code = Math.random().toString(36).substring(2, 7).toUpperCase();
+          return `
+            <div class="flex items-start gap-3.5 py-3.5">
+              <div class="w-8 h-8 rounded-lg bg-[#172a2a] text-nexus-accent flex items-center justify-center shrink-0 text-sm">${t.icon}</div>
+              <div class="flex-1 min-w-0">
+                <strong class="block text-xs font-semibold text-nexus-text">${t.title}</strong>
+                <p class="text-[11px] text-nexus-muted mt-0.5">${t.prefix}-${code} · ${t.desc}</p>
+              </div>
+              <span class="text-[10px] text-nexus-muted whitespace-nowrap">${mins[i]} min ago</span>
+            </div>`;
+        }).join('');
+
+        if (!isInitialLoad) {
+          document.getElementById('updatedAt').textContent = 'Updated at ' + new Date().toLocaleTimeString();
+        }
+
+        // Sync Analytics Page
+        syncAnalyticsPage(rangeKey, totalEvents, successRate, latency, counts);
+        updateComparativeAnalytics();
+      }
+
+      // Overview Bar Tooltip
+      chartBars.forEach((bar, idx) => {
+        const show = () => {
+          const ev = Number(bar.dataset.events || 0);
+          chartTooltip.textContent = `Interval ${idx + 1} · ${ev.toLocaleString('en-US')} events`;
+          chartTooltip.classList.remove('hidden');
+        };
+        bar.addEventListener('mouseenter', show);
+        bar.addEventListener('click', show);
+        bar.addEventListener('mouseleave', () => chartTooltip.classList.add('hidden'));
+      });
+
+      timeRangeSelect.addEventListener('change', updateOverviewAndAnalytics);
+      refreshButton.addEventListener('click', () => {
+        refreshButton.disabled = true;
+        refreshButton.textContent = 'Refreshing...';
+        updateOverviewAndAnalytics();
+        setTimeout(() => {
+          refreshButton.disabled = false;
+          refreshButton.textContent = '↻ Refresh data';
+        }, 300);
+      });
+
+      // -------------------------------------------------------------------
+      // 3. ANALYTICS PAGE SYNC
+      // -------------------------------------------------------------------
+      function syncAnalyticsPage(rangeKey, totalEvents, successRate, latency, counts) {
+        const failedEvents = Math.round(totalEvents * (1 - successRate / 100));
+        const failureRate = (failedEvents / totalEvents) * 100;
+
+        document.getElementById('analyticsTotalEvents').textContent = (totalEvents / 1000000).toFixed(2) + 'M';
+        document.getElementById('analyticsSuccessRate').textContent = successRate.toFixed(2) + '%';
+        document.getElementById('analyticsAverageLatency').textContent = latency + ' ms';
+        document.getElementById('analyticsFailedEvents').textContent = failedEvents.toLocaleString('en-US');
+
+        const targets = { '24h': 3000000, '7d': 20000000, '30d': 80000000, '90d': 230000000 };
+        document.getElementById('analyticsTotalEventsFill').style.width = Math.min(100, (totalEvents / targets[rangeKey]) * 100) + '%';
+        document.getElementById('analyticsSuccessRateFill').style.width = successRate + '%';
+        document.getElementById('analyticsAverageLatencyFill').style.width = Math.max(0, Math.min(100, ((200 - latency) / 200) * 100)) + '%';
+        document.getElementById('analyticsFailedEventsFill').style.width = Math.max(0, Math.min(100, 100 - (failureRate / 0.2) * 100)) + '%';
+
+        // Previous period trend
+        const prev = previousOverviewRangeMetrics[rangeKey];
+        if (prev) {
+          const evDiff = (((totalEvents - prev.totalEvents) / prev.totalEvents) * 100).toFixed(2);
+          const scDiff = (successRate - prev.successRate).toFixed(2);
+          const ltDiff = (((latency - prev.averageLatency) / prev.averageLatency) * 100).toFixed(2);
+          document.getElementById('analyticsTotalEventsTrend').textContent = `${evDiff >= 0 ? '↑' : '↓'} ${Math.abs(evDiff)}% vs prior`;
+          document.getElementById('analyticsSuccessRateTrend').textContent = `${scDiff >= 0 ? '↑' : '↓'} ${Math.abs(scDiff)} pp vs prior`;
+          document.getElementById('analyticsAverageLatencyTrend').textContent = `${ltDiff >= 0 ? '↑' : '↓'} ${Math.abs(ltDiff)}% vs prior`;
+          document.getElementById('analyticsFailedEventsTrend').textContent = `${failureRate.toFixed(3)}% failure ratio`;
+        }
+
+        // Performance Analytics
+        document.getElementById('analyticsPerformanceSuccessRate').textContent = successRate.toFixed(2) + '%';
+        document.getElementById('analyticsPerformanceFailureRate').textContent = failureRate.toFixed(4) + '%';
+        document.getElementById('analyticsPerformanceLatency').textContent = latency + ' ms';
+
+        // Events Over Time 12-column chart
+        const intervalsMap = {
+          '24h': ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00'],
+          '7d':  ['0–14h', '14–28h', '28–42h', '42–56h', '56–70h', '70–84h', '84–98h', '98–112h', '112–126h', '126–140h', '140–154h', '154–168h'],
+          '30d': ['0–2.5d', '2.5–5d', '5–7.5d', '7.5–10d', '10–12.5d', '12.5–15d', '15–17.5d', '17.5–20d', '20–22.5d', '22.5–25d', '25–27.5d', '27.5–30d'],
+          '90d': ['0–7.5d', '7.5–15d', '15–22.5d', '22.5–30d', '30–37.5d', '37.5–45d', '45–52.5d', '52.5–60d', '60–67.5d', '67.5–75d', '75–82.5d', '82.5–90d']
+        };
+        const labels = intervalsMap[rangeKey];
+        const maxVal = Math.max(...counts);
+        const chartEl = document.getElementById('analyticsEventsTrendChart');
+        const detailEl = document.getElementById('analyticsTrendDetail');
+
+        chartEl.innerHTML = counts.map((val, idx) => {
+          const pct = Math.max(15, (val / maxVal) * 100);
+          return `
+            <button type="button" class="trend-col group flex flex-col items-center gap-2 focus:outline-none" data-label="${labels[idx]}" data-count="${val}">
+              <span class="text-[10px] text-nexus-muted group-hover:text-nexus-text tabular-nums">${(val / 1000).toFixed(0)}k</span>
+              <div class="w-7 h-36 rounded-lg bg-nexus-raised border border-nexus-border group-hover:border-nexus-accent flex items-end overflow-hidden">
+                <div class="w-full rounded-t-md bg-gradient-to-b from-nexus-accent to-nexus-blue transition-all duration-300" style="height:${pct}%"></div>
+              </div>
+              <span class="text-[10px] text-nexus-muted group-hover:text-nexus-text tabular-nums">${labels[idx]}</span>
+            </button>`;
+        }).join('');
+
+        chartEl.querySelectorAll('.trend-col').forEach((col) => {
+          const showDetail = () => {
+            detailEl.innerHTML = `<strong class="text-nexus-accent">${col.dataset.label}</strong><span class="text-nexus-text tabular-nums">Events: ${Number(col.dataset.count).toLocaleString('en-US')}</span>`;
+          };
+          col.addEventListener('mouseenter', showDetail);
+          col.addEventListener('click', showDetail);
+        });
+      }
+
+      const compRangeSelect = document.getElementById('analyticsComparisonRange');
+      function updateComparativeAnalytics() {
+        const key = compRangeSelect.value;
+        const m = overviewRangeMetrics[key];
+        if (!m) return;
+        if (!comparativeBaselineCache[key]) {
+          comparativeBaselineCache[key] = { ev: rand(-5, 9), sc: rand(-0.04, 0.05), lt: rand(-8, 7) };
+        }
+        const b = comparativeBaselineCache[key];
+        const fmt = (v, d, s) => (v > 0 ? '+' : '') + v.toFixed(d) + s;
+        const names = { '24h': '24-hour', '7d': '7-day', '30d': '30-day', '90d': '90-day' };
+
+        document.getElementById('analyticsComparisonEvents').textContent = fmt(b.ev, 2, '%');
+        document.getElementById('analyticsComparisonSuccess').textContent = fmt(b.sc, 3, ' pp');
+        document.getElementById('analyticsComparisonLatency').textContent = fmt(b.lt, 2, '%');
+
+        const suffix = `vs previous ${names[key]} period`;
+        document.getElementById('analyticsComparisonEventsDetail').textContent = suffix;
+        document.getElementById('analyticsComparisonSuccessDetail').textContent = suffix;
+        document.getElementById('analyticsComparisonLatencyDetail').textContent = suffix;
+      }
+      compRangeSelect.addEventListener('change', updateComparativeAnalytics);
+
+      // -------------------------------------------------------------------
+      // 4. DATA EXPLORER (24 RECORDS, SEARCH, FILTER, SORT, PAGINATION, CSV)
+      // -------------------------------------------------------------------
+      const eventTemplates = [
+        { name: 'Pipeline batch completed', type: 'Pipeline', source: 'Analytics Engine' },
+        { name: 'Model inference request', type: 'Inference', source: 'AI Gateway' },
+        { name: 'API request processed', type: 'API Request', source: 'API Gateway' },
+        { name: 'Regional health check', type: 'Health Check', source: 'Infrastructure' },
+        { name: 'Dataset synchronization', type: 'Data Sync', source: 'Data Explorer' },
+        { name: 'Model evaluation completed', type: 'Evaluation', source: 'AI Intelligence' },
+        { name: 'User access updated', type: 'Access', source: 'Workspace Admin' },
+        { name: 'Analytics report generated', type: 'Analytics', source: 'Analytics Engine' }
+      ];
+      const statuses = ['Success', 'Success', 'Success', 'Pending', 'Failed'];
+
+      const dataRecords = Array.from({ length: 24 }, (_, i) => {
+        const t = eventTemplates[i % eventTemplates.length];
+        const code = Math.random().toString(36).substring(2, 7).toUpperCase();
+        return {
+          id: `EVT-${String(i + 1).padStart(4, '0')}-${code}`,
+          name: t.name,
+          type: t.type,
+          source: t.source,
+          status: statuses[Math.floor(Math.random() * statuses.length)],
+          timestamp: new Date(Date.now() - rand(1, 72) * 3600000)
+        };
+      });
+
+      // Render Event Distribution in Analytics from dataRecords
+      function renderDistribution(containerId, detailId, field) {
+        const counts = {};
+        dataRecords.forEach((r) => { counts[r[field]] = (counts[r[field]] || 0) + 1; });
+        const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        const total = dataRecords.length;
+        const container = document.getElementById(containerId);
+        const detail = document.getElementById(detailId);
+
+        container.innerHTML = entries.map(([label, count]) => {
+          const pct = ((count / total) * 100).toFixed(1);
+          return `
+            <div class="dist-item cursor-pointer group" data-label="${label}" data-val="${count} events (${pct}%)">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-nexus-text group-hover:text-nexus-accent transition">${label}</span>
+                <span class="text-nexus-muted tabular-nums">${count} (${pct}%)</span>
+              </div>
+              <div class="h-2 rounded-full bg-nexus-raised border border-nexus-border overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-nexus-accent to-nexus-blue" style="width:${pct}%"></div>
+              </div>
+            </div>`;
+        }).join('');
+
+        container.querySelectorAll('.dist-item').forEach((item) => {
+          const show = () => {
+            detail.innerHTML = `<strong class="text-nexus-accent">${item.dataset.label}</strong><span class="text-nexus-text tabular-nums">${item.dataset.val}</span>`;
+          };
+          item.addEventListener('mouseenter', show);
+          item.addEventListener('click', show);
+        });
+      }
+      renderDistribution('analyticsEventsByType', 'analyticsTypeDetail', 'type');
+      renderDistribution('analyticsEventsBySource', 'analyticsSourceDetail', 'source');
+
+      let currentPage = 1, pageSize = 5, sortKey = null, sortDir = 'asc', filteredRecords = [];
+      const fmtDate = (d) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+
+      function statusBadge(status) {
+        if (status === 'Success' || status === 'Operational' || status === 'Active' || status === 'Available') {
+          return `<span class="px-2.5 py-0.5 rounded-full bg-nexus-accent/10 border border-nexus-accent/30 text-nexus-accent text-[11px] font-semibold">${status}</span>`;
+        }
+        if (status === 'Pending' || status === 'Degraded' || status === 'Limited' || status === 'Inactive') {
+          return `<span class="px-2.5 py-0.5 rounded-full bg-nexus-amber/10 border border-nexus-amber/30 text-nexus-amber text-[11px] font-semibold">${status}</span>`;
+        }
+        return `<span class="px-2.5 py-0.5 rounded-full bg-nexus-danger/10 border border-nexus-danger/30 text-nexus-danger text-[11px] font-semibold">${status}</span>`;
+      }
+
+      function renderDataExplorer() {
+        const q = document.getElementById('dataSearchInput').value.trim().toLowerCase();
+        const typeVal = document.getElementById('eventTypeFilter').value;
+        const statusVal = document.getElementById('dataStatusFilter').value;
+
+        filteredRecords = dataRecords.filter((r) => {
+          const text = `${r.id} ${r.name} ${r.type} ${r.source} ${r.status}`.toLowerCase();
+          return text.includes(q) && (typeVal === 'all' || r.type === typeVal) && (statusVal === 'all' || r.status === statusVal);
+        });
+
+        if (sortKey) {
+          filteredRecords.sort((a, b) => {
+            const cmp = sortKey === 'timestamp'
+              ? a.timestamp - b.timestamp
+              : String(a[sortKey]).localeCompare(String(b[sortKey]), undefined, { numeric: true });
+            return sortDir === 'asc' ? cmp : -cmp;
+          });
+        }
+
+        const total = filteredRecords.length;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        currentPage = Math.min(currentPage, totalPages);
+        const start = (currentPage - 1) * pageSize;
+        const end = Math.min(start + pageSize, total);
+        const slice = filteredRecords.slice(start, end);
+
+        const tbody = document.getElementById('dataTableBody');
+        tbody.innerHTML = slice.length
+          ? slice.map((r) => `
+              <tr class="hover:bg-white/[0.03] cursor-pointer transition" data-record-id="${r.id}">
+                <td class="px-4 py-3.5 font-mono text-xs text-nexus-accent">${r.id}</td>
+                <td class="px-4 py-3.5 font-medium text-nexus-text">${r.name}</td>
+                <td class="px-4 py-3.5 text-nexus-muted">${r.type}</td>
+                <td class="px-4 py-3.5 text-nexus-muted">${r.source}</td>
+                <td class="px-4 py-3.5">${statusBadge(r.status)}</td>
+                <td class="px-4 py-3.5 text-nexus-muted tabular-nums">${fmtDate(r.timestamp)}</td>
+              </tr>`).join('')
+          : `<tr><td colspan="6" class="px-4 py-8 text-center text-nexus-muted">No matching records found.</td></tr>`;
+
+        document.getElementById('dataRecordCount').textContent = `${total} ${total === 1 ? 'record' : 'records'}`;
+        document.getElementById('paginationInfo').textContent = total === 0 ? 'Showing 0–0 of 0 records' : `Showing ${start + 1}–${end} of ${total} records`;
+        document.getElementById('currentPageInfo').textContent = `Page ${currentPage} of ${totalPages}`;
+        document.getElementById('previousPageBtn').disabled = currentPage === 1;
+        document.getElementById('nextPageBtn').disabled = currentPage === totalPages;
+      }
+
+      document.getElementById('dataSearchInput').addEventListener('input', () => { currentPage = 1; renderDataExplorer(); });
+      document.getElementById('eventTypeFilter').addEventListener('change', () => { currentPage = 1; renderDataExplorer(); });
+      document.getElementById('dataStatusFilter').addEventListener('change', () => { currentPage = 1; renderDataExplorer(); });
+      document.getElementById('pageSizeSelect').addEventListener('change', (e) => { pageSize = Number(e.target.value); currentPage = 1; renderDataExplorer(); });
+      document.getElementById('previousPageBtn').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderDataExplorer(); } });
+      document.getElementById('nextPageBtn').addEventListener('click', () => { currentPage++; renderDataExplorer(); });
+
+      document.querySelectorAll('th.sortable').forEach((th) => {
+        th.addEventListener('click', () => {
+          const k = th.dataset.sort;
+          if (sortKey === k) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          else { sortKey = k; sortDir = 'asc'; }
+          document.querySelectorAll('th.sortable .sort-indicator').forEach((s) => s.textContent = '↕');
+          th.querySelector('.sort-indicator').textContent = sortDir === 'asc' ? '↑' : '↓';
+          renderDataExplorer();
+        });
+      });
+
+      document.getElementById('dataTableBody').addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-record-id]');
+        if (!row) return;
+        const rec = dataRecords.find((r) => r.id === row.dataset.recordId);
+        if (!rec) return;
+        document.getElementById('detailRecordId').textContent = rec.id;
+        document.getElementById('detailEventName').textContent = rec.name;
+        document.getElementById('detailEventType').textContent = rec.type;
+        document.getElementById('detailEventSource').textContent = rec.source;
+        document.getElementById('detailEventStatus').textContent = rec.status;
+        document.getElementById('detailEventTimestamp').textContent = fmtDate(rec.timestamp);
+        openModal('recordModal');
+      });
+
+      document.getElementById('exportDataCSV').addEventListener('click', () => {
+        if (!filteredRecords.length) return;
+        const headers = ['Record ID', 'Event Name', 'Event Type', 'Source', 'Status', 'Timestamp'];
+        const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+        const rows = filteredRecords.map((r) => [r.id, r.name, r.type, r.source, r.status, fmtDate(r.timestamp)].map(esc).join(','));
+        const csv = [headers.map(esc).join(','), ...rows].join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `nexus-core-export-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('CSV exported successfully');
+      });
+
+      // -------------------------------------------------------------------
+      // 5. INFRASTRUCTURE MONITOR
+      // -------------------------------------------------------------------
+      const infraServices = [
+        { name: 'Inference Cluster EU-West', region: 'EU', status: 'Operational', latency: '42 ms', uptime: '99.99%', nodes: '24 / 24' },
+        { name: 'API Gateway US-East', region: 'US', status: 'Operational', latency: '31 ms', uptime: '99.99%', nodes: '18 / 18' },
+        { name: 'Analytics Engine APAC', region: 'APAC', status: 'Degraded', latency: '184 ms', uptime: '99.82%', nodes: '11 / 12' },
+        { name: 'Vector Store EU-Central', region: 'EU', status: 'Operational', latency: '28 ms', uptime: '99.98%', nodes: '16 / 16' },
+        { name: 'Ingestion Pipelines US-West', region: 'US', status: 'Operational', latency: '54 ms', uptime: '99.97%', nodes: '20 / 20' },
+        { name: 'Auth & Edge Proxy Global', region: 'Global', status: 'Operational', latency: '19 ms', uptime: '100.00%', nodes: '36 / 36' }
+      ];
+
+      function renderInfra() {
+        const reg = document.getElementById('infraRegionFilter').value;
+        const list = infraServices.filter((s) => reg === 'all' || s.region === reg);
+        document.getElementById('infraTableBody').innerHTML = list.map((s) => `
+          <tr class="hover:bg-white/[0.02] transition">
+            <td class="px-5 py-3.5 font-semibold text-nexus-text">${s.name}</td>
+            <td class="px-5 py-3.5 text-nexus-muted">${s.region}</td>
+            <td class="px-5 py-3.5">${statusBadge(s.status)}</td>
+            <td class="px-5 py-3.5 tabular-nums text-nexus-text">${s.latency}</td>
+            <td class="px-5 py-3.5 tabular-nums text-nexus-accent">${s.uptime}</td>
+            <td class="px-5 py-3.5 tabular-nums text-nexus-muted">${s.nodes}</td>
+          </tr>`).join('');
+      }
+      document.getElementById('infraRegionFilter').addEventListener('change', renderInfra);
+      renderInfra();
+
+      // -------------------------------------------------------------------
+      // 6. AI INTELLIGENCE
+      // -------------------------------------------------------------------
+      const aiModels = [
+        { id: 'NXC-MOD-001', name: 'Nexus Language Core', provider: 'Northstar AI', version: '2.4.1', type: 'Language', status: 'Active', deployment: 'Production', description: 'General-purpose language model for platform workloads.', requests: 128450, responseTime: 168, latency: 142, success: 99.4, error: 0.6, utilization: 72, strategy: 'balanced' },
+        { id: 'NXC-MOD-002', name: 'Nexus Vision Engine', provider: 'Google', version: '1.8.2', type: 'Vision', status: 'Active', deployment: 'Production', description: 'Image understanding and visual analysis workloads.', requests: 96420, responseTime: 214, latency: 186, success: 98.9, error: 1.1, utilization: 81, strategy: 'high-throughput' },
+        { id: 'NXC-MOD-003', name: 'Claude Reasoning', provider: 'Anthropic', version: '3.2.0', type: 'Reasoning', status: 'Active', deployment: 'Production', description: 'Advanced reasoning and complex task processing.', requests: 87310, responseTime: 247, latency: 215, success: 99.1, error: 0.9, utilization: 64, strategy: 'balanced' },
+        { id: 'NXC-MOD-004', name: 'GPT Intelligence', provider: 'OpenAI', version: '5.1.0', type: 'Language', status: 'Active', deployment: 'Staging', description: 'Language generation and intelligent task assistance.', requests: 112680, responseTime: 156, latency: 128, success: 99.7, error: 0.3, utilization: 76, strategy: 'low-latency' },
+        { id: 'NXC-MOD-005', name: 'Nexus Embedding', provider: 'Northstar AI', version: '1.2.0', type: 'Embedding', status: 'Inactive', deployment: 'Development', description: 'Semantic vector representation for data retrieval.', requests: 45200, responseTime: 121, latency: 94, success: 97.8, error: 2.2, utilization: 0, strategy: 'high-throughput' },
+        { id: 'NXC-MOD-006', name: 'Gemini Data Analyst', provider: 'Google', version: '2.0.1', type: 'Analytics', status: 'Inactive', deployment: 'Development', description: 'Structured data interpretation and analytical workloads.', requests: 38250, responseTime: 205, latency: 173, success: 98.2, error: 1.8, utilization: 0, strategy: 'balanced' }
+      ];
+      let selectedModelId = aiModels[0].id;
+
+      const getAvailability = (m) => m.status !== 'Active' ? 'Unavailable' : (m.deployment !== 'Production' ? 'Limited' : 'Available');
+
+      function updateAIOverview() {
+        const active = aiModels.filter((m) => m.status === 'Active');
+        const counts = { Available: 0, Limited: 0, Unavailable: 0 };
+        aiModels.forEach((m) => counts[getAvailability(m)]++);
+        const health = active.length ? active.reduce((s, m) => s + m.success, 0) / active.length : 0;
+
+        document.getElementById('aiTotalModels').textContent = aiModels.length;
+        document.getElementById('aiActiveModels').textContent = active.length;
+        document.getElementById('aiInactiveModels').textContent = aiModels.length - active.length;
+        document.getElementById('aiModelHealth').textContent = health.toFixed(1) + '%';
+        document.getElementById('aiAvailableModels').textContent = counts.Available;
+        document.getElementById('aiLimitedModels').textContent = counts.Limited;
+        document.getElementById('aiUnavailableModels').textContent = counts.Unavailable;
+      }
+
+      function renderAIModels() {
+        const q = document.getElementById('aiModelSearch').value.trim().toLowerCase();
+        const st = document.getElementById('aiModelStatusFilter').value;
+        const pr = document.getElementById('aiModelProviderFilter').value;
+
+        const list = aiModels.filter((m) => {
+          const text = `${m.name} ${m.id} ${m.provider} ${m.type}`.toLowerCase();
+          return text.includes(q) && (st === 'all' || m.status === st) && (pr === 'all' || m.provider === pr);
+        });
+
+        document.getElementById('aiModelsTableBody').innerHTML = list.map((m) => {
+          const sel = m.id === selectedModelId ? 'bg-nexus-accent/10 border-l-2 border-l-nexus-accent' : 'hover:bg-white/[0.02]';
+          const avail = getAvailability(m);
+          return `
+            <tr class="cursor-pointer transition ${sel}" data-model-id="${m.id}">
+              <td class="px-3.5 py-3.5 font-semibold text-nexus-text">${m.name}</td>
+              <td class="px-3.5 py-3.5 font-mono text-nexus-muted">${m.id}</td>
+              <td class="px-3.5 py-3.5 text-nexus-muted">${m.provider}</td>
+              <td class="px-3.5 py-3.5 tabular-nums text-nexus-muted">${m.version}</td>
+              <td class="px-3.5 py-3.5 text-nexus-muted">${m.type}</td>
+              <td class="px-3.5 py-3.5">${statusBadge(m.status)}</td>
+              <td class="px-3.5 py-3.5">${statusBadge(avail)}</td>
+              <td class="px-3.5 py-3.5 text-nexus-text">${m.deployment}</td>
+            </tr>`;
+        }).join('');
+        document.getElementById('aiModelRecordCount').textContent = `${list.length} of ${aiModels.length} models`;
+      }
+
+      function updateAIDetails() {
+        const m = aiModels.find((x) => x.id === selectedModelId);
+        if (!m) return;
+        document.getElementById('aiDetailName').textContent = m.name;
+        document.getElementById('aiDetailDescription').textContent = m.description;
+        document.getElementById('aiDetailId').textContent = m.id;
+        document.getElementById('aiDetailProvider').textContent = m.provider;
+        document.getElementById('aiDetailVersion').textContent = m.version;
+        document.getElementById('aiDetailType').textContent = m.type;
+        document.getElementById('aiDetailDeployment').textContent = m.deployment;
+        document.getElementById('aiDetailAvailability').textContent = getAvailability(m);
+        const stEl = document.getElementById('aiDetailStatus');
+        stEl.innerHTML = statusBadge(m.status);
+
+        document.getElementById('aiDetailRequests').textContent = m.requests.toLocaleString('en-US');
+        document.getElementById('aiDetailResponseTime').textContent = m.responseTime + ' ms';
+        document.getElementById('aiDetailLatency').textContent = m.latency + ' ms';
+        document.getElementById('aiDetailSuccess').textContent = m.success.toFixed(1) + '%';
+        document.getElementById('aiDetailError').textContent = m.error.toFixed(1) + '%';
+        document.getElementById('aiDetailUtilization').textContent = m.utilization + '%';
+        document.getElementById('aiDetailUtilizationBar').style.width = m.utilization + '%';
+
+        document.getElementById('aiModelStrategy').value = m.strategy;
+        document.getElementById('aiModelDeploymentTarget').value = m.deployment;
+        document.getElementById('aiToggleModelButton').textContent = m.status === 'Active' ? 'Deactivate Model' : 'Activate Model';
+        document.getElementById('aiManagementMessage').textContent = `Selected model: ${m.name}`;
+      }
+
+      document.getElementById('aiModelsTableBody').addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-model-id]');
+        if (!row) return;
+        selectedModelId = row.dataset.modelId;
+        renderAIModels();
+        updateAIDetails();
+      });
+      ['aiModelSearch', 'aiModelStatusFilter', 'aiModelProviderFilter'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', renderAIModels);
+        document.getElementById(id).addEventListener('change', renderAIModels);
+      });
+      document.getElementById('aiToggleModelButton').addEventListener('click', () => {
+        const m = aiModels.find((x) => x.id === selectedModelId);
+        if (!m) return;
+        m.status = m.status === 'Active' ? 'Inactive' : 'Active';
+        m.utilization = m.status === 'Inactive' ? 0 : (m.utilization || 65);
+        updateAIOverview(); renderAIModels(); updateAIDetails();
+        showToast(`${m.name} is now ${m.status}`);
+      });
+      document.getElementById('aiSaveModelConfig').addEventListener('click', () => {
+        const m = aiModels.find((x) => x.id === selectedModelId);
+        if (!m) return;
+        m.strategy = document.getElementById('aiModelStrategy').value;
+        m.deployment = document.getElementById('aiModelDeploymentTarget').value;
+        updateAIOverview(); renderAIModels(); updateAIDetails();
+        showToast(`Configuration saved for ${m.name}`);
+      });
+
+      // -------------------------------------------------------------------
+      // 7. API & EVENT LOGS (20 SIMULATED LOGS + DIAGNOSTICS MODAL)
+      // -------------------------------------------------------------------
+      const apiEndpoints = ['/v1/inference/chat', '/v1/pipelines/ingest', '/v1/analytics/query', '/v1/models/status', '/v1/auth/token', '/v1/vectors/search'];
+      const apiMethods = ['POST', 'GET', 'POST', 'GET', 'POST', 'PUT'];
+      const apiClients = ['sdk-node-2.4', 'web-console', 'edge-worker-eu', 'python-client', 'cron-sync'];
+      const apiCodes = [200, 200, 200, 201, 200, 200, 400, 429, 200, 500];
+
+      const apiLogs = Array.from({ length: 20 }, (_, i) => {
+        const code = apiCodes[i % apiCodes.length];
+        return {
+          id: `REQ-${1040 + i}`,
+          time: new Date(Date.now() - (i * 4 + 1) * 60000),
+          method: apiMethods[i % apiMethods.length],
+          endpoint: apiEndpoints[i % apiEndpoints.length],
+          status: code,
+          latency: Math.floor(rand(48, 285)),
+          client: apiClients[i % apiClients.length]
+        };
+      });
+
+      function renderApiLogs() {
+        const q = document.getElementById('apiLogSearch').value.trim().toLowerCase();
+        const meth = document.getElementById('apiMethodFilter').value;
+        const st = document.getElementById('apiStatusFilter').value;
+
+        const okCount = apiLogs.filter((l) => l.status < 300).length;
+        const failCount = apiLogs.length - okCount;
+        const avgLat = Math.round(apiLogs.reduce((s, l) => s + l.latency, 0) / apiLogs.length);
+
+        document.getElementById('apiTotalRequests').textContent = apiLogs.length;
+        document.getElementById('apiSuccessfulRequests').textContent = okCount;
+        document.getElementById('apiFailedRequests').textContent = failCount;
+        document.getElementById('apiAverageResponseTime').textContent = avgLat + ' ms';
+
+        const list = apiLogs.filter((l) => {
+          const matchQ = `${l.endpoint} ${l.client} ${l.id}`.toLowerCase().includes(q);
+          const matchM = meth === 'all' || l.method === meth;
+          const matchS = st === 'all' || (st === '2xx' && l.status < 300) || (st === '4xx' && l.status >= 400 && l.status < 500) || (st === '5xx' && l.status >= 500);
+          return matchQ && matchM && matchS;
+        });
+
+        document.getElementById('apiLogsTableBody').innerHTML = list.map((l) => {
+          const mColor = l.method === 'GET' ? 'text-nexus-blue bg-nexus-blue/10 border-nexus-blue/30' : (l.method === 'POST' ? 'text-nexus-accent bg-nexus-accent/10 border-nexus-accent/30' : 'text-nexus-purple bg-nexus-purple/10 border-nexus-purple/30');
+          const sColor = l.status < 300 ? 'text-nexus-accent bg-nexus-accent/10 border-nexus-accent/30' : (l.status < 500 ? 'text-nexus-amber bg-nexus-amber/10 border-nexus-amber/30' : 'text-nexus-danger bg-nexus-danger/10 border-nexus-danger/30');
+          return `
+            <tr class="hover:bg-white/[0.03] cursor-pointer transition" data-log-id="${l.id}">
+              <td class="px-4 py-3.5 text-nexus-muted tabular-nums">${l.time.toLocaleTimeString()}</td>
+              <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${mColor}">${l.method}</span></td>
+              <td class="px-4 py-3.5 font-mono text-nexus-text">${l.endpoint}</td>
+              <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums ${sColor}">${l.status}</span></td>
+              <td class="px-4 py-3.5 tabular-nums text-nexus-text">${l.latency} ms</td>
+              <td class="px-4 py-3.5 text-nexus-muted">${l.client}</td>
+            </tr>`;
+        }).join('');
+      }
+
+      ['apiLogSearch', 'apiMethodFilter', 'apiStatusFilter'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', renderApiLogs);
+        document.getElementById(id).addEventListener('change', renderApiLogs);
+      });
+
+      document.getElementById('apiLogsTableBody').addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-log-id]');
+        if (!row) return;
+        const log = apiLogs.find((l) => l.id === row.dataset.logId);
+        if (!log) return;
+        document.getElementById('apiModalTitle').textContent = `${log.method} ${log.endpoint}`;
+        document.getElementById('apiModalStatus').textContent = `${log.status}`;
+        document.getElementById('apiModalLatency').textContent = `${log.latency} ms`;
+        document.getElementById('apiModalClient').textContent = log.client;
+        document.getElementById('apiModalHeaders').textContent = JSON.stringify({
+          'x-request-id': log.id,
+          'content-type': 'application/json',
+          'x-nexus-region': 'eu-west-1',
+          'x-ratelimit-remaining': '984'
+        }, null, 2);
+        document.getElementById('apiModalPayload').textContent = JSON.stringify({
+          request_id: log.id,
+          workspace: 'Northstar Labs',
+          status: log.status < 300 ? 'ok' : 'error',
+          latency_ms: log.latency,
+          message: log.status < 300 ? 'Request processed successfully' : 'Upstream rate limit or validation error'
+        }, null, 2);
+        openModal('apiLogModal');
+      });
+
+      // -------------------------------------------------------------------
+      // 8. TEAMS & ACCESS
+      // -------------------------------------------------------------------
+      const teamMembers = [
+        { name: 'Arif Mahmood', email: 'arif@northstarlabs.io', role: 'Owner', status: 'Active', lastActive: 'Online now' },
+        { name: 'Sarah Jenkins', email: 'sarah@northstarlabs.io', role: 'Admin', status: 'Active', lastActive: '12 min ago' },
+        { name: 'Marcus Chen', email: 'marcus@northstarlabs.io', role: 'Engineer', status: 'Active', lastActive: '1 hr ago' },
+        { name: 'Priya Nair', email: 'priya@northstarlabs.io', role: 'Analyst', status: 'Active', lastActive: '3 hrs ago' },
+        { name: 'Daniel Morales', email: 'daniel@northstarlabs.io', role: 'Engineer', status: 'Pending', lastActive: 'Invite sent' }
+      ];
+
+      function renderTeam() {
+        const q = document.getElementById('teamSearchInput').value.trim().toLowerCase();
+        const role = document.getElementById('teamRoleFilter').value;
+
+        document.getElementById('teamTotalMembers').textContent = teamMembers.length;
+        document.getElementById('teamActiveAdmins').textContent = teamMembers.filter((m) => m.role === 'Owner' || m.role === 'Admin').length;
+        document.getElementById('teamPendingInvites').textContent = teamMembers.filter((m) => m.status === 'Pending').length;
+
+        const list = teamMembers.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(q) && (role === 'all' || m.role === role));
+        document.getElementById('teamTableBody').innerHTML = list.map((m) => `
+          <tr class="hover:bg-white/[0.02] transition">
+            <td class="px-5 py-3.5">
+              <div class="font-semibold text-nexus-text">${m.name}</div>
+              <div class="text-[11px] text-nexus-muted">${m.email}</div>
+            </td>
+            <td class="px-5 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-nexus-text text-[11px] font-semibold">${m.role}</span></td>
+            <td class="px-5 py-3.5">${statusBadge(m.status)}</td>
+            <td class="px-5 py-3.5 text-nexus-muted">${m.lastActive}</td>
+          </tr>`).join('');
+      }
+
+      document.getElementById('teamSearchInput').addEventListener('input', renderTeam);
+      document.getElementById('teamRoleFilter').addEventListener('change', renderTeam);
+      document.getElementById('openInviteModalBtn').addEventListener('click', () => openModal('inviteModal'));
+      document.getElementById('inviteMemberForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('inviteName').value.trim();
+        const email = document.getElementById('inviteEmail').value.trim();
+        const role = document.getElementById('inviteRole').value;
+        teamMembers.unshift({ name, email, role, status: 'Pending', lastActive: 'Just invited' });
+        e.target.reset();
+        closeModal('inviteModal');
+        renderTeam();
+        showToast(`Invitation sent to ${name}`);
+      });
+
+      // -------------------------------------------------------------------
+      // 9. SETTINGS
+      // -------------------------------------------------------------------
+      document.getElementById('copyApiKeyBtn').addEventListener('click', () => {
+        const input = document.getElementById('apiKeyInput');
+        input.select();
+        document.execCommand('copy');
+        showToast('API key copied to clipboard');
+      });
+      document.getElementById('regenApiKeyBtn').addEventListener('click', () => {
+        const randHex = () => Math.random().toString(16).substring(2, 6);
+        document.getElementById('apiKeyInput').value = `nxc_live_${randHex()}••••••••••••${randHex()}`;
+        showToast('New API key generated (simulated)');
+      });
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        const newName = document.getElementById('settingsWorkspaceName').value.trim() || 'Northstar Labs';
+        document.getElementById('sidebarWorkspaceName').textContent = newName;
+        showToast('Workspace settings saved');
+      });
+
+      // -------------------------------------------------------------------
+      // INITIALIZE ALL MODULES
+      // -------------------------------------------------------------------
+      updateOverviewAndAnalytics();
+      isInitialLoad = false;
+      renderDataExplorer();
+      updateAIOverview();
+      renderAIModels();
+      updateAIDetails();
+      renderApiLogs();
+      renderTeam();
+    })();
+  </script>
 </body>
 </html>
 
