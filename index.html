@@ -1119,37 +1119,139 @@
 
           <!-- API Logs Table -->
           <div class="rounded-2xl bg-nexus-panel border border-nexus-border shadow-lg overflow-hidden">
-            <div class="p-4 sm:p-5 border-b border-nexus-border grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input id="apiLogSearch" type="search" placeholder="Search endpoint or client..." class="h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent" />
-              <select id="apiMethodFilter" class="nexus-select h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
-                <option value="all">All Methods</option>
-                <option value="GET">GET</option>
-                <option value="POST">POST</option>
-                <option value="PUT">PUT</option>
-              </select>
-              <select id="apiStatusFilter" class="nexus-select h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
-                <option value="all">All HTTP Statuses</option>
-                <option value="2xx">2xx Success</option>
-                <option value="4xx">4xx Client Error</option>
-                <option value="5xx">5xx Server Error</option>
-              </select>
+                        <div class="p-4 sm:p-5 border-b border-nexus-border space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label for="apiLogSearch" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Search Logs</label>
+                  <input id="apiLogSearch" type="search" placeholder="Search Request ID, endpoint or client..." autocomplete="off" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent" />
+                </div>
+                <div>
+                  <label for="apiEndpointFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Endpoint</label>
+                  <select id="apiEndpointFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All Endpoints</option>
+                    <option value="/v1/inference/chat">/v1/inference/chat</option>
+                    <option value="/v1/pipelines/ingest">/v1/pipelines/ingest</option>
+                    <option value="/v1/analytics/query">/v1/analytics/query</option>
+                    <option value="/v1/models/status">/v1/models/status</option>
+                    <option value="/v1/auth/token">/v1/auth/token</option>
+                    <option value="/v1/vectors/search">/v1/vectors/search</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="apiMethodFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">HTTP Method</label>
+                  <select id="apiMethodFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All Methods</option>
+                    <option value="GET">GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="DELETE">DELETE</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="apiStatusFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">HTTP Status</label>
+                  <select id="apiStatusFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All HTTP Statuses</option>
+                    <optgroup label="Status Groups">
+                      <option value="2xx">2xx Success</option>
+                      <option value="4xx">4xx Client Error</option>
+                      <option value="5xx">5xx Server Error</option>
+                    </optgroup>
+                    <optgroup label="Exact Status Codes">
+                      <option value="200">200 OK</option>
+                      <option value="201">201 Created</option>
+                      <option value="400">400 Bad Request</option>
+                      <option value="401">401 Unauthorized</option>
+                      <option value="403">403 Forbidden</option>
+                      <option value="404">404 Not Found</option>
+                      <option value="429">429 Too Many Requests</option>
+                      <option value="500">500 Internal Server Error</option>
+                      <option value="503">503 Service Unavailable</option>
+                    </optgroup>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                <div>
+                  <label for="apiTimeRangeFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Quick Time Window</label>
+                  <select id="apiTimeRangeFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All Time</option>
+                    <option value="15m">Last 15 Minutes</option>
+                    <option value="30m">Last 30 Minutes</option>
+                    <option value="1h">Last 1 Hour</option>
+                    <option value="24h">Last 24 Hours</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="apiDateFrom" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">From Date &amp; Time</label>
+                  <input id="apiDateFrom" type="datetime-local" class="w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                </div>
+                <div>
+                  <label for="apiDateTo" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">To Date &amp; Time</label>
+                  <input id="apiDateTo" type="datetime-local" class="w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                </div>
+                <div>
+                  <button id="apiResetFiltersBtn" type="button" disabled class="w-full h-10 px-4 rounded-xl bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-xs disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    Reset Filters
+                  </button>
+                </div>
+              </div>
+            </div>
+
+
+                      <!-- Meta & Export Bar -->
+            <div class="px-4 sm:px-5 py-3.5 border-b border-nexus-border flex flex-wrap items-center justify-between gap-3 text-xs text-nexus-muted">
+              <div class="flex items-center gap-3">
+                <span id="apiLogRecordCount" class="font-semibold text-nexus-text">20 logs</span>
+                <span>Click any row for lifecycle &amp; diagnostics</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="exportApiLogsCSV" type="button" class="h-9 px-3.5 rounded-lg bg-nexus-accent/10 hover:bg-nexus-accent/20 border border-nexus-accent/35 text-nexus-accent font-semibold text-xs transition">
+                  Export CSV
+                </button>
+                <button id="exportApiLogsJSON" type="button" class="h-9 px-3.5 rounded-lg bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-xs transition">
+                  Export JSON
+                </button>
+              </div>
             </div>
 
             <div class="overflow-x-auto">
-              <table class="w-full min-w-[760px] text-left border-collapse text-xs">
+              <table class="w-full min-w-[860px] text-left border-collapse text-xs">
                 <thead>
                   <tr class="bg-white/[0.02] border-b border-nexus-border text-[10px] font-bold uppercase tracking-wider text-nexus-muted">
-                    <th class="px-4 py-3.5">Timestamp</th>
-                    <th class="px-4 py-3.5">Method</th>
-                    <th class="px-4 py-3.5">Endpoint</th>
-                    <th class="px-4 py-3.5">HTTP Status</th>
-                    <th class="px-4 py-3.5">Latency</th>
-                    <th class="px-4 py-3.5">Client</th>
+                    <th class="api-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-api-sort="id" tabindex="0" aria-sort="none">Request ID <span class="api-sort-indicator ml-1">↕</span></th>
+                    <th class="api-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-api-sort="time" tabindex="0" aria-sort="none">Timestamp <span class="api-sort-indicator ml-1">↕</span></th>
+                    <th class="api-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-api-sort="method" tabindex="0" aria-sort="none">Method <span class="api-sort-indicator ml-1">↕</span></th>
+                    <th class="api-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-api-sort="endpoint" tabindex="0" aria-sort="none">Endpoint <span class="api-sort-indicator ml-1">↕</span></th>
+                    <th class="api-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-api-sort="status" tabindex="0" aria-sort="none">HTTP Status <span class="api-sort-indicator ml-1">↕</span></th>
+                    <th class="api-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-api-sort="latency" tabindex="0" aria-sort="none">Latency <span class="api-sort-indicator ml-1">↕</span></th>
+                    <th class="api-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-api-sort="client" tabindex="0" aria-sort="none">Client <span class="api-sort-indicator ml-1">↕</span></th>
                   </tr>
                 </thead>
                 <tbody id="apiLogsTableBody" class="divide-y divide-nexus-border/60"></tbody>
               </table>
             </div>
+
+            <!-- Pagination -->
+            <div class="px-4 sm:px-5 py-3.5 border-t border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-nexus-muted">
+              <span id="apiPaginationInfo">Showing 1–5 of 20 logs</span>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2">
+                  <label for="apiPageSizeSelect">Rows</label>
+                  <select id="apiPageSizeSelect" class="nexus-select h-9 px-2.5 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                  </select>
+                </div>
+                <button id="apiPrevPageBtn" type="button" class="h-9 px-3 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text font-semibold hover:border-nexus-accent/50 disabled:opacity-40 disabled:cursor-not-allowed transition">Previous</button>
+                <span id="apiCurrentPageInfo" class="tabular-nums px-1">Page 1 of 4</span>
+                <button id="apiNextPageBtn" type="button" class="h-9 px-3 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text font-semibold hover:border-nexus-accent/50 disabled:opacity-40 disabled:cursor-not-allowed transition">Next</button>
+              </div>
+            </div>
+
+
           </div>
         </section>
 
@@ -1380,10 +1482,25 @@
         <button data-close-modal="apiLogModal" class="w-8 h-8 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text hover:text-nexus-accent">&times;</button>
       </div>
       <div class="py-4 space-y-4 text-xs">
-        <div class="grid grid-cols-3 gap-2.5">
+                <div class="grid grid-cols-3 gap-2.5">
           <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="text-[10px] text-nexus-muted block">Status</span><strong id="apiModalStatus" class="text-nexus-accent">200 OK</strong></div>
           <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="text-[10px] text-nexus-muted block">Latency</span><strong id="apiModalLatency" class="text-nexus-text">142 ms</strong></div>
           <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border"><span class="text-[10px] text-nexus-muted block">Client</span><strong id="apiModalClient" class="text-nexus-text">sdk-node</strong></div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted">Request Lifecycle</span>
+            <span id="apiModalLifecycleTotal" class="text-[10px] font-mono text-nexus-muted tabular-nums">0 ms total</span>
+          </div>
+          <ol id="apiModalLifecycle" class="space-y-2"></ol>
+        </div>
+                <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-2">Diagnostic Analysis</div>
+          <div id="apiModalDiagnostics" class="space-y-2.5"></div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Request Headers</div>
+          <pre id="apiModalReqHeaders" class="p-3.5 rounded-xl bg-nexus-bg border border-nexus-border text-[11px] text-slate-300 overflow-x-auto font-mono"></pre>
         </div>
         <div>
           <div class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Response Headers</div>
@@ -1393,6 +1510,7 @@
           <div class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Simulated JSON Payload</div>
           <pre id="apiModalPayload" class="p-3.5 rounded-xl bg-nexus-bg border border-nexus-border text-[11px] text-nexus-accent overflow-x-auto font-mono"></pre>
         </div>
+
       </div>
     </div>
   </div>
@@ -1957,9 +2075,10 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         showToast('CSV exported successfully');
       });
+
 
       // -------------------------------------------------------------------
       // 5. INFRASTRUCTURE MONITOR
@@ -2201,9 +2320,11 @@
       // 7. API & EVENT LOGS (20 SIMULATED LOGS + DIAGNOSTICS MODAL)
       // -------------------------------------------------------------------
       const apiEndpoints = ['/v1/inference/chat', '/v1/pipelines/ingest', '/v1/analytics/query', '/v1/models/status', '/v1/auth/token', '/v1/vectors/search'];
-      const apiMethods = ['POST', 'GET', 'POST', 'GET', 'POST', 'PUT'];
+      const apiMethods = ['POST', 'GET', 'POST', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
       const apiClients = ['sdk-node-2.4', 'web-console', 'edge-worker-eu', 'python-client', 'cron-sync'];
-      const apiCodes = [200, 200, 200, 201, 200, 200, 400, 429, 200, 500];
+      const apiCodes = [200, 200, 200, 201, 401, 403, 200, 400, 429, 404, 200, 500, 503];
+
+
 
       const apiLogs = Array.from({ length: 20 }, (_, i) => {
         const code = apiCodes[i % apiCodes.length];
@@ -2218,71 +2339,528 @@
         };
       });
 
+
+      let apiCurrentPage = 1, apiPageSize = 5, apiSortKey = null, apiSortDir = 'asc', filteredApiLogs = [];
+
+      function matchesApiStatus(code, filterVal) {
+        if (filterVal === 'all') return true;
+        if (filterVal === '2xx') return code >= 200 && code < 300;
+        if (filterVal === '4xx') return code >= 400 && code < 500;
+        if (filterVal === '5xx') return code >= 500 && code < 600;
+        const exact = Number(filterVal);
+        return !Number.isNaN(exact) && code === exact;
+      }
+
       function renderApiLogs() {
-        const q = document.getElementById('apiLogSearch').value.trim().toLowerCase();
-        const meth = document.getElementById('apiMethodFilter').value;
-        const st = document.getElementById('apiStatusFilter').value;
+        const q = (document.getElementById('apiLogSearch')?.value || '').trim().toLowerCase();
+        const endpointVal = document.getElementById('apiEndpointFilter')?.value || 'all';
+        const meth = document.getElementById('apiMethodFilter')?.value || 'all';
+        const st = document.getElementById('apiStatusFilter')?.value || 'all';
+        const timeRange = document.getElementById('apiTimeRangeFilter')?.value || 'all';
+        const dateFromVal = document.getElementById('apiDateFrom')?.value || '';
+        const dateToVal = document.getElementById('apiDateTo')?.value || '';
 
         const okCount = apiLogs.filter((l) => l.status < 300).length;
         const failCount = apiLogs.length - okCount;
-        const avgLat = Math.round(apiLogs.reduce((s, l) => s + l.latency, 0) / apiLogs.length);
+        const avgLat = apiLogs.length ? Math.round(apiLogs.reduce((s, l) => s + l.latency, 0) / apiLogs.length) : 0;
 
         document.getElementById('apiTotalRequests').textContent = apiLogs.length;
         document.getElementById('apiSuccessfulRequests').textContent = okCount;
         document.getElementById('apiFailedRequests').textContent = failCount;
         document.getElementById('apiAverageResponseTime').textContent = avgLat + ' ms';
 
-        const list = apiLogs.filter((l) => {
-          const matchQ = `${l.endpoint} ${l.client} ${l.id}`.toLowerCase().includes(q);
+        const nowMs = Date.now();
+        const rangeMsMap = {
+          '15m': 15 * 60000,
+          '30m': 30 * 60000,
+          '1h': 60 * 60000,
+          '24h': 24 * 60 * 60000
+        };
+        const cutoffMs = rangeMsMap[timeRange] ? nowMs - rangeMsMap[timeRange] : null;
+        const parsedFrom = dateFromVal ? new Date(dateFromVal).getTime() : NaN;
+        const parsedTo = dateToVal ? new Date(dateToVal).getTime() : NaN;
+        const fromMs = Number.isNaN(parsedFrom) ? null : parsedFrom;
+        const toMs = Number.isNaN(parsedTo)
+          ? null
+          : (dateToVal.length === 16 ? parsedTo + 59999 : parsedTo);
+        const isInvalidRange = fromMs !== null && toMs !== null && fromMs > toMs;
+
+        filteredApiLogs = apiLogs.filter((l) => {
+          const logMs = l.time.getTime();
+          const matchQ = `${l.id} ${l.endpoint} ${l.client} ${l.method} ${l.status}`.toLowerCase().includes(q);
+          const matchE = endpointVal === 'all' || l.endpoint === endpointVal;
           const matchM = meth === 'all' || l.method === meth;
-          const matchS = st === 'all' || (st === '2xx' && l.status < 300) || (st === '4xx' && l.status >= 400 && l.status < 500) || (st === '5xx' && l.status >= 500);
-          return matchQ && matchM && matchS;
+          const matchS = matchesApiStatus(l.status, st);
+          const matchRange = cutoffMs === null || logMs >= cutoffMs;
+          const matchFrom = fromMs === null || logMs >= fromMs;
+          const matchTo = toMs === null || logMs <= toMs;
+          return matchQ && matchE && matchM && matchS && matchRange && matchFrom && matchTo;
         });
 
-        document.getElementById('apiLogsTableBody').innerHTML = list.map((l) => {
-          const mColor = l.method === 'GET' ? 'text-nexus-blue bg-nexus-blue/10 border-nexus-blue/30' : (l.method === 'POST' ? 'text-nexus-accent bg-nexus-accent/10 border-nexus-accent/30' : 'text-nexus-purple bg-nexus-purple/10 border-nexus-purple/30');
-          const sColor = l.status < 300 ? 'text-nexus-accent bg-nexus-accent/10 border-nexus-accent/30' : (l.status < 500 ? 'text-nexus-amber bg-nexus-amber/10 border-nexus-amber/30' : 'text-nexus-danger bg-nexus-danger/10 border-nexus-danger/30');
+        if (apiSortKey) {
+          filteredApiLogs.sort((a, b) => {
+            let cmp = 0;
+            if (apiSortKey === 'time') cmp = a.time - b.time;
+            else if (apiSortKey === 'status' || apiSortKey === 'latency') cmp = a[apiSortKey] - b[apiSortKey];
+            else cmp = String(a[apiSortKey]).localeCompare(String(b[apiSortKey]), undefined, { numeric: true });
+            return apiSortDir === 'asc' ? cmp : -cmp;
+          });
+        }
+
+        const total = filteredApiLogs.length;
+        const totalPages = Math.max(1, Math.ceil(total / apiPageSize));
+        apiCurrentPage = Math.max(1, Math.min(apiCurrentPage, totalPages));
+        const start = (apiCurrentPage - 1) * apiPageSize;
+        const end = Math.min(start + apiPageSize, total);
+        const slice = filteredApiLogs.slice(start, end);
+
+        const emptyMsg = isInvalidRange
+          ? 'Invalid date/time range: "From" is later than "To".'
+          : 'No matching API logs found.';
+
+        document.getElementById('apiLogsTableBody').innerHTML = slice.length
+          ? slice.map((l) => {
+              const mColor = l.method === 'GET'
+                ? 'text-nexus-blue bg-nexus-blue/10 border-nexus-blue/30'
+                : (l.method === 'POST'
+                  ? 'text-nexus-accent bg-nexus-accent/10 border-nexus-accent/30'
+                  : (l.method === 'DELETE'
+                    ? 'text-nexus-danger bg-nexus-danger/10 border-nexus-danger/30'
+                    : 'text-nexus-purple bg-nexus-purple/10 border-nexus-purple/30'));
+              const sColor = l.status < 300
+                ? 'text-nexus-accent bg-nexus-accent/10 border-nexus-accent/30'
+                : (l.status < 500
+                  ? 'text-nexus-amber bg-nexus-amber/10 border-nexus-amber/30'
+                  : 'text-nexus-danger bg-nexus-danger/10 border-nexus-danger/30');
+              return `
+                <tr class="hover:bg-white/[0.03] cursor-pointer transition" data-log-id="${l.id}">
+                  <td class="px-4 py-3.5 font-mono text-nexus-accent whitespace-nowrap">${l.id}</td>
+                  <td class="px-4 py-3.5 text-nexus-muted tabular-nums whitespace-nowrap">${l.time.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
+                  <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${mColor}">${l.method}</span></td>
+                  <td class="px-4 py-3.5 font-mono text-nexus-text whitespace-nowrap">${l.endpoint}</td>
+                  <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums ${sColor}">${l.status}</span></td>
+                  <td class="px-4 py-3.5 tabular-nums text-nexus-text whitespace-nowrap">${l.latency} ms</td>
+                  <td class="px-4 py-3.5 text-nexus-muted whitespace-nowrap">${l.client}</td>
+                </tr>`;
+            }).join('')
+          : `<tr><td colspan="7" class="px-4 py-8 text-center text-nexus-muted">${emptyMsg}</td></tr>`;
+
+        document.getElementById('apiLogRecordCount').textContent = `${total} ${total === 1 ? 'log' : 'logs'}`;
+        document.getElementById('apiPaginationInfo').textContent = total === 0 ? 'Showing 0–0 of 0 logs' : `Showing ${start + 1}–${end} of ${total} logs`;
+        document.getElementById('apiCurrentPageInfo').textContent = `Page ${apiCurrentPage} of ${totalPages}`;
+        document.getElementById('apiPrevPageBtn').disabled = apiCurrentPage === 1;
+        document.getElementById('apiNextPageBtn').disabled = apiCurrentPage === totalPages;
+
+        const resetBtn = document.getElementById('apiResetFiltersBtn');
+        if (resetBtn) {
+          const hasActive = Boolean(q || endpointVal !== 'all' || meth !== 'all' || st !== 'all' || timeRange !== 'all' || dateFromVal || dateToVal);
+          resetBtn.disabled = !hasActive;
+        }
+      }
+
+      ['apiLogSearch', 'apiEndpointFilter', 'apiMethodFilter', 'apiStatusFilter'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const onFilter = () => { apiCurrentPage = 1; renderApiLogs(); };
+        el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', onFilter);
+      });
+
+      const apiTimeRangeEl = document.getElementById('apiTimeRangeFilter');
+      const apiDateFromEl = document.getElementById('apiDateFrom');
+      const apiDateToEl = document.getElementById('apiDateTo');
+
+      if (apiTimeRangeEl) {
+        apiTimeRangeEl.addEventListener('change', () => {
+          if (apiTimeRangeEl.value !== 'all') {
+            if (apiDateFromEl) apiDateFromEl.value = '';
+            if (apiDateToEl) apiDateToEl.value = '';
+          }
+          apiCurrentPage = 1;
+          renderApiLogs();
+        });
+      }
+
+      [apiDateFromEl, apiDateToEl].forEach((el) => {
+        if (!el) return;
+        const onDateChange = () => {
+          if (el.value && apiTimeRangeEl) apiTimeRangeEl.value = 'all';
+          apiCurrentPage = 1;
+          renderApiLogs();
+        };
+        el.addEventListener('change', onDateChange);
+        el.addEventListener('input', onDateChange);
+      });
+
+      const apiResetBtn = document.getElementById('apiResetFiltersBtn');
+      if (apiResetBtn) {
+        apiResetBtn.addEventListener('click', () => {
+          document.getElementById('apiLogSearch').value = '';
+          document.getElementById('apiEndpointFilter').value = 'all';
+          document.getElementById('apiMethodFilter').value = 'all';
+          document.getElementById('apiStatusFilter').value = 'all';
+          if (apiTimeRangeEl) apiTimeRangeEl.value = 'all';
+          if (apiDateFromEl) apiDateFromEl.value = '';
+          if (apiDateToEl) apiDateToEl.value = '';
+          apiCurrentPage = 1;
+          renderApiLogs();
+          showToast('API log filters reset');
+        });
+      }
+
+
+      document.getElementById('apiPageSizeSelect').addEventListener('change', (e) => {
+        apiPageSize = Number(e.target.value) || 5;
+        apiCurrentPage = 1;
+        renderApiLogs();
+      });
+      document.getElementById('apiPrevPageBtn').addEventListener('click', () => {
+        if (apiCurrentPage > 1) { apiCurrentPage--; renderApiLogs(); }
+      });
+      document.getElementById('apiNextPageBtn').addEventListener('click', () => {
+        const totalPages = Math.max(1, Math.ceil(filteredApiLogs.length / apiPageSize));
+        if (apiCurrentPage < totalPages) { apiCurrentPage++; renderApiLogs(); }
+      });
+
+      document.querySelectorAll('th.api-sortable').forEach((th) => {
+        const triggerSort = () => {
+          const k = th.dataset.apiSort;
+          if (apiSortKey === k) apiSortDir = apiSortDir === 'asc' ? 'desc' : 'asc';
+          else { apiSortKey = k; apiSortDir = 'asc'; }
+          document.querySelectorAll('th.api-sortable').forEach((el) => {
+            el.setAttribute('aria-sort', 'none');
+            const ind = el.querySelector('.api-sort-indicator');
+            if (ind) ind.textContent = '↕';
+          });
+          th.setAttribute('aria-sort', apiSortDir === 'asc' ? 'ascending' : 'descending');
+          const activeInd = th.querySelector('.api-sort-indicator');
+          if (activeInd) activeInd.textContent = apiSortDir === 'asc' ? '↑' : '↓';
+          apiCurrentPage = 1;
+          renderApiLogs();
+        };
+        th.addEventListener('click', triggerSort);
+        th.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            triggerSort();
+          }
+        });
+      });
+
+            function downloadApiFile(content, mime, filename) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+
+      document.getElementById('exportApiLogsCSV').addEventListener('click', () => {
+        if (!filteredApiLogs.length) {
+          showToast('No matching logs to export');
+          return;
+        }
+        const headers = ['Request ID', 'Timestamp', 'Method', 'Endpoint', 'HTTP Status', 'Latency (ms)', 'Client'];
+        const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+        const rows = filteredApiLogs.map((l) => [l.id, l.time.toISOString(), l.method, l.endpoint, l.status, l.latency, l.client].map(esc).join(','));
+        const csv = [headers.map(esc).join(','), ...rows].join('\r\n');
+        downloadApiFile(csv, 'text/csv;charset=utf-8;', `nexus-api-logs-${new Date().toISOString().slice(0, 10)}.csv`);
+        showToast(`Exported ${filteredApiLogs.length} logs as CSV`);
+      });
+
+      document.getElementById('exportApiLogsJSON').addEventListener('click', () => {
+        if (!filteredApiLogs.length) {
+          showToast('No matching logs to export');
+          return;
+        }
+        const payload = filteredApiLogs.map((l) => ({
+          request_id: l.id,
+          timestamp: l.time.toISOString(),
+          method: l.method,
+          endpoint: l.endpoint,
+          http_status: l.status,
+          latency_ms: l.latency,
+          client: l.client
+        }));
+        downloadApiFile(JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;', `nexus-api-logs-${new Date().toISOString().slice(0, 10)}.json`);
+        showToast(`Exported ${filteredApiLogs.length} logs as JSON`);
+      });
+
+
+            function splitDuration(total, weights) {
+        const safeTotal = Math.max(0, Math.round(Number(total) || 0));
+        if (safeTotal === 0 || !weights.length) return weights.map(() => 0);
+
+        const weightSum = weights.reduce((sum, w) => sum + w, 0) || 1;
+        const raw = weights.map((w) => (safeTotal * w) / weightSum);
+        const parts = raw.map((v) => Math.floor(v));
+        const remainder = safeTotal - parts.reduce((sum, v) => sum + v, 0);
+
+        const order = raw
+          .map((v, i) => ({ i, frac: v - parts[i] }))
+          .sort((a, b) => b.frac - a.frac);
+
+        for (let k = 0; k < remainder; k++) {
+          parts[order[k % order.length].i] += 1;
+        }
+        return parts;
+      }
+
+      function buildRequestLifecycle(log) {
+        const total = Math.max(0, Math.round(Number(log.latency) || 0));
+        const s = log.status;
+
+        if (s === 401 || s === 403) {
+          const [edge, auth, resp] = splitDuration(total, [0.25, 0.55, 0.20]);
+          return [
+            { step: 'Edge Gateway & TLS', state: 'Completed', ms: edge, detail: 'HTTPS handshake verified at eu-west-1 edge' },
+            { step: 'Auth & RBAC Check', state: 'Failed', ms: auth, detail: s === 401 ? 'HTTP 401 · Missing or expired bearer token' : 'HTTP 403 · Insufficient workspace role permissions' },
+            { step: 'Rate Limit & Validation', state: 'Skipped', ms: 0, detail: 'Bypassed after authentication failure' },
+            { step: 'Upstream Processing', state: 'Skipped', ms: 0, detail: 'Request blocked before reaching upstream service' },
+            { step: 'Response Dispatched', state: 'Completed', ms: resp, detail: `Error response HTTP ${s} returned to ${log.client}` }
+          ];
+        }
+
+        if (s === 400 || s === 429) {
+          const [edge, auth, val, resp] = splitDuration(total, [0.18, 0.24, 0.43, 0.15]);
+          return [
+            { step: 'Edge Gateway & TLS', state: 'Completed', ms: edge, detail: 'HTTPS handshake verified at eu-west-1 edge' },
+            { step: 'Auth & RBAC Check', state: 'Completed', ms: auth, detail: 'API token and workspace scope verified' },
+            { step: 'Rate Limit & Validation', state: 'Failed', ms: val, detail: s === 400 ? 'HTTP 400 · Request schema validation failed' : 'HTTP 429 · Workspace rate limit quota exceeded' },
+            { step: 'Upstream Processing', state: 'Skipped', ms: 0, detail: 'Aborted prior to upstream invocation' },
+            { step: 'Response Dispatched', state: 'Completed', ms: resp, detail: `Error response HTTP ${s} returned to ${log.client}` }
+          ];
+        }
+
+        const [edge, auth, val, upstream, resp] = splitDuration(total, [0.12, 0.15, 0.13, 0.50, 0.10]);
+        const upstreamFailed = s >= 300;
+        const upstreamDetail = s === 404
+          ? `HTTP 404 · Resource not found on ${log.endpoint}`
+          : (s === 503
+            ? 'HTTP 503 · Service unavailable — upstream compute pool overloaded or undergoing failover'
+            : (s >= 500
+              ? `HTTP ${s} · Upstream worker exception during execution`
+              : `Executed ${log.method} ${log.endpoint} successfully`));
+
+        return [
+          { step: 'Edge Gateway & TLS', state: 'Completed', ms: edge, detail: 'HTTPS handshake verified at eu-west-1 edge' },
+          { step: 'Auth & RBAC Check', state: 'Completed', ms: auth, detail: 'API token and workspace scope verified' },
+          { step: 'Rate Limit & Validation', state: 'Completed', ms: val, detail: 'Quota check and input schema passed' },
+          { step: 'Upstream Processing', state: upstreamFailed ? 'Failed' : 'Completed', ms: upstream, detail: upstreamDetail },
+          { step: 'Response Dispatched', state: 'Completed', ms: resp, detail: `HTTP ${s} payload serialized and sent to ${log.client}` }
+        ];
+      }
+
+      function renderApiLifecycle(log) {
+        const listEl = document.getElementById('apiModalLifecycle');
+        const totalEl = document.getElementById('apiModalLifecycleTotal');
+        if (!listEl) return;
+        const stages = buildRequestLifecycle(log);
+        const total = stages.reduce((sum, st) => sum + st.ms, 0);
+        if (totalEl) totalEl.textContent = `${total} ms total`;
+
+        listEl.innerHTML = stages.map((st, idx) => {
+          const badgeCls = st.state === 'Completed'
+            ? 'text-nexus-accent bg-nexus-accent/10 border-nexus-accent/30'
+            : (st.state === 'Failed'
+              ? 'text-nexus-danger bg-nexus-danger/10 border-nexus-danger/30'
+              : 'text-nexus-muted bg-nexus-bg border-nexus-border');
+          const barCls = st.state === 'Failed' ? 'bg-nexus-danger' : (st.state === 'Skipped' ? 'bg-slate-600' : 'bg-nexus-accent');
+          const pct = total > 0 && st.ms > 0 ? Math.max(4, Math.min(100, Math.round((st.ms / total) * 100))) : 0;
           return `
-            <tr class="hover:bg-white/[0.03] cursor-pointer transition" data-log-id="${l.id}">
-              <td class="px-4 py-3.5 text-nexus-muted tabular-nums">${l.time.toLocaleTimeString()}</td>
-              <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${mColor}">${l.method}</span></td>
-              <td class="px-4 py-3.5 font-mono text-nexus-text">${l.endpoint}</td>
-              <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums ${sColor}">${l.status}</span></td>
-              <td class="px-4 py-3.5 tabular-nums text-nexus-text">${l.latency} ms</td>
-              <td class="px-4 py-3.5 text-nexus-muted">${l.client}</td>
-            </tr>`;
+            <li class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-5 h-5 rounded-md bg-nexus-bg border border-nexus-border text-[10px] font-mono text-nexus-muted flex items-center justify-center shrink-0">${idx + 1}</span>
+                  <strong class="text-nexus-text text-xs truncate">${st.step}</strong>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-mono text-[11px] text-nexus-muted tabular-nums">${st.ms} ms</span>
+                  <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ${badgeCls}">${st.state}</span>
+                </div>
+              </div>
+              <p class="text-[11px] text-nexus-muted mt-1.5">${st.detail}</p>
+              <div class="h-1 mt-2 rounded-full bg-nexus-bg overflow-hidden">
+                <div class="h-full rounded-full ${barCls}" style="width:${pct}%"></div>
+              </div>
+            </li>`;
         }).join('');
       }
 
-      ['apiLogSearch', 'apiMethodFilter', 'apiStatusFilter'].forEach((id) => {
-        document.getElementById(id).addEventListener('input', renderApiLogs);
-        document.getElementById(id).addEventListener('change', renderApiLogs);
-      });
+              function getApiDiagnostics(log) {
+        const s = Number(log.status) || 500;
+        const numId = parseInt(String(log.id).replace(/\D/g, ''), 10) || 1040;
+        const traceId = `trc_nxc_${(numId * 7919).toString(16).padStart(8, '0')}`;
+        const edgeNode = `edge-fra-0${(numId % 4) + 1}`;
+        const rateRemaining = s === 429 ? 0 : Math.max(12, 995 - ((numId % 19) * 14));
+
+        const statusMap = {
+          200: { text: 'OK', severity: 'Healthy', errorCode: null, retryable: false, cause: 'Request authenticated, validated, and processed normally by upstream service.', action: 'No action required.' },
+          201: { text: 'Created', severity: 'Healthy', errorCode: null, retryable: false, cause: 'New resource or batch record created successfully.', action: 'No action required.' },
+          400: { text: 'Bad Request', severity: 'Client Error', errorCode: 'VALIDATION_ERROR', retryable: false, cause: 'Payload schema or query parameters failed gateway validation.', action: 'Verify required JSON fields and parameter types before resending.' },
+          401: { text: 'Unauthorized', severity: 'Auth Error', errorCode: 'AUTH_TOKEN_EXPIRED', retryable: false, cause: 'Missing, malformed, or expired Bearer API token.', action: 'Refresh workspace credentials or rotate API key in Settings.' },
+          403: { text: 'Forbidden', severity: 'Access Error', errorCode: 'RBAC_PERMISSION_DENIED', retryable: false, cause: 'Authenticated client lacks required role scope for this endpoint.', action: 'Grant endpoint scope or update member role in Teams & Access.' },
+          404: { text: 'Not Found', severity: 'Client Error', errorCode: 'RESOURCE_NOT_FOUND', retryable: false, cause: `Requested resource on ${log.endpoint} does not exist in active workspace.`, action: 'Check resource identifier and API version path.' },
+          429: { text: 'Too Many Requests', severity: 'Rate Limit', errorCode: 'RATE_LIMIT_EXCEEDED', retryable: true, cause: 'Client exceeded workspace burst quota (1,000 req/min).', action: 'Implement exponential backoff and honor Retry-After header (30s).' },
+          500: { text: 'Internal Server Error', severity: 'Server Error', errorCode: 'UPSTREAM_WORKER_ERROR', retryable: true, cause: 'Unhandled exception in upstream compute worker during execution.', action: 'Retry with idempotency key and inspect regional cluster health.' },
+          503: { text: 'Service Unavailable', severity: 'Service Outage', errorCode: 'UPSTREAM_UNAVAILABLE', retryable: true, cause: 'Upstream service or regional compute pool is temporarily overloaded or undergoing failover.', action: 'Retry with exponential backoff after Retry-After window and check Infrastructure status.' }
+        };
+
+        const info = statusMap[s] || {
+          text: s < 300 ? 'OK' : (s < 500 ? 'Client Error' : 'Server Error'),
+          severity: s < 300 ? 'Healthy' : (s < 500 ? 'Client Error' : 'Server Error'),
+          errorCode: s < 300 ? null : `HTTP_${s}_ERROR`,
+          retryable: s >= 500 || s === 429,
+          cause: s < 300 ? 'Request completed normally.' : `Request failed with HTTP ${s}.`,
+          action: s < 300 ? 'No action required.' : 'Inspect headers and upstream logs.'
+        };
+
+                const authHeader = s === 401
+          ? 'Bearer [expired_token]'
+          : (s === 403 ? 'Bearer nxc_ro_••••••••4a19' : 'Bearer nxc_live_••••••••7c21');
+
+        const reqHeaders = {
+          'host': 'api.nexuscore.northstarlabs.io',
+          'x-request-id': log.id,
+          'x-trace-id': traceId,
+          'x-client-id': log.client,
+          'authorization': authHeader,
+          'accept': 'application/json'
+        };
+        if (s === 403) {
+          reqHeaders['x-auth-role'] = 'Analyst';
+          reqHeaders['x-token-scope'] = 'read:only';
+        }
+        if (log.method !== 'GET') {
+          reqHeaders['content-type'] = 'application/json';
+        }
+
+
+        const resHeaders = {
+          'x-request-id': log.id,
+          'x-trace-id': traceId,
+          'content-type': 'application/json',
+          'x-nexus-region': 'eu-west-1',
+          'x-edge-node': edgeNode,
+          'x-ratelimit-limit': '1000',
+          'x-ratelimit-remaining': String(rateRemaining),
+          'cache-control': 'no-store'
+        };
+        if (s === 401) resHeaders['www-authenticate'] = 'Bearer realm="nexus-core", error="invalid_token"';
+        if (s === 429) resHeaders['retry-after'] = '30';
+        if (s === 503) resHeaders['retry-after'] = '15';
+
+        const payload = s < 300
+          ? {
+              request_id: log.id,
+              trace_id: traceId,
+              workspace: 'Northstar Labs',
+              endpoint: log.endpoint,
+              status: 'ok',
+              latency_ms: log.latency,
+              message: info.cause
+            }
+          : {
+              request_id: log.id,
+              trace_id: traceId,
+              workspace: 'Northstar Labs',
+              endpoint: log.endpoint,
+              status: 'error',
+              error_code: info.errorCode,
+              retryable: info.retryable,
+              latency_ms: log.latency,
+              message: info.cause,
+              recommended_action: info.action
+            };
+
+        return {
+          statusText: info.text,
+          severity: info.severity,
+          errorCode: info.errorCode,
+          retryable: info.retryable,
+          cause: info.cause,
+          action: info.action,
+          traceId,
+          region: 'eu-west-1',
+          edgeNode,
+          protocol: 'HTTP/2 · TLS 1.3',
+          rateRemaining,
+          reqHeaders,
+          resHeaders,
+          payload
+        };
+      }
+
+      function renderApiDiagnostics(log, diag) {
+        const box = document.getElementById('apiModalDiagnostics');
+        if (!box) return;
+        const badgeCls = log.status < 300
+          ? 'text-nexus-accent bg-nexus-accent/10 border-nexus-accent/30'
+          : (log.status < 500
+            ? 'text-nexus-amber bg-nexus-amber/10 border-nexus-amber/30'
+            : 'text-nexus-danger bg-nexus-danger/10 border-nexus-danger/30');
+
+        box.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${badgeCls}">${diag.severity}</span>
+              <span class="font-mono text-[10px] text-nexus-muted">${diag.errorCode || 'NO_ERROR'}</span>
+            </div>
+            <p class="text-xs text-nexus-text leading-relaxed"><strong class="text-nexus-muted font-semibold">Root Cause:</strong> ${diag.cause}</p>
+            <p class="text-[11px] text-nexus-muted leading-relaxed"><strong class="text-nexus-text font-semibold">Action:</strong> ${diag.action}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-2.5 rounded-xl bg-nexus-raised border border-nexus-border">
+              <span class="block text-[10px] text-nexus-muted">Request / Trace ID</span>
+              <strong class="block font-mono text-[11px] text-nexus-accent mt-0.5 truncate">${log.id} · ${diag.traceId}</strong>
+            </div>
+            <div class="p-2.5 rounded-xl bg-nexus-raised border border-nexus-border">
+              <span class="block text-[10px] text-nexus-muted">Region &amp; Edge Node</span>
+              <strong class="block font-mono text-[11px] text-nexus-text mt-0.5 truncate">${diag.region} · ${diag.edgeNode}</strong>
+            </div>
+            <div class="p-2.5 rounded-xl bg-nexus-raised border border-nexus-border">
+              <span class="block text-[10px] text-nexus-muted">Protocol &amp; Retry</span>
+              <strong class="block text-[11px] text-nexus-text mt-0.5">${diag.protocol} · ${diag.retryable ? 'Retryable' : 'Non-retryable'}</strong>
+            </div>
+            <div class="p-2.5 rounded-xl bg-nexus-raised border border-nexus-border">
+              <span class="block text-[10px] text-nexus-muted">Recorded At</span>
+              <strong class="block text-[11px] text-nexus-text tabular-nums mt-0.5">${log.time.toLocaleString()}</strong>
+            </div>
+          </div>
+        `;
+      }
 
       document.getElementById('apiLogsTableBody').addEventListener('click', (e) => {
         const row = e.target.closest('tr[data-log-id]');
         if (!row) return;
         const log = apiLogs.find((l) => l.id === row.dataset.logId);
         if (!log) return;
+        const diag = getApiDiagnostics(log);
+        const statusColor = log.status < 300 ? 'text-nexus-accent' : (log.status < 500 ? 'text-nexus-amber' : 'text-nexus-danger');
+
         document.getElementById('apiModalTitle').textContent = `${log.method} ${log.endpoint}`;
-        document.getElementById('apiModalStatus').textContent = `${log.status}`;
+        const statusEl = document.getElementById('apiModalStatus');
+        statusEl.textContent = `${log.status} ${diag.statusText}`;
+        statusEl.className = statusColor;
         document.getElementById('apiModalLatency').textContent = `${log.latency} ms`;
         document.getElementById('apiModalClient').textContent = log.client;
-        document.getElementById('apiModalHeaders').textContent = JSON.stringify({
-          'x-request-id': log.id,
-          'content-type': 'application/json',
-          'x-nexus-region': 'eu-west-1',
-          'x-ratelimit-remaining': '984'
-        }, null, 2);
-        document.getElementById('apiModalPayload').textContent = JSON.stringify({
-          request_id: log.id,
-          workspace: 'Northstar Labs',
-          status: log.status < 300 ? 'ok' : 'error',
-          latency_ms: log.latency,
-          message: log.status < 300 ? 'Request processed successfully' : 'Upstream rate limit or validation error'
-        }, null, 2);
+
+        renderApiLifecycle(log);
+        renderApiDiagnostics(log, diag);
+
+        const reqHeadersEl = document.getElementById('apiModalReqHeaders');
+        if (reqHeadersEl) reqHeadersEl.textContent = JSON.stringify(diag.reqHeaders, null, 2);
+        document.getElementById('apiModalHeaders').textContent = JSON.stringify(diag.resHeaders, null, 2);
+        const payloadEl = document.getElementById('apiModalPayload');
+        payloadEl.textContent = JSON.stringify(diag.payload, null, 2);
+        payloadEl.className = `p-3.5 rounded-xl bg-nexus-bg border border-nexus-border text-[11px] ${statusColor} overflow-x-auto font-mono`;
         openModal('apiLogModal');
       });
+
 
       // -------------------------------------------------------------------
       // 8. TEAMS & ACCESS
@@ -2295,26 +2873,37 @@
         { name: 'Daniel Morales', email: 'daniel@northstarlabs.io', role: 'Engineer', status: 'Pending', lastActive: 'Invite sent' }
       ];
 
+      function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[ch]));
+      }
+
       function renderTeam() {
         const q = document.getElementById('teamSearchInput').value.trim().toLowerCase();
         const role = document.getElementById('teamRoleFilter').value;
 
         document.getElementById('teamTotalMembers').textContent = teamMembers.length;
-        document.getElementById('teamActiveAdmins').textContent = teamMembers.filter((m) => m.role === 'Owner' || m.role === 'Admin').length;
+        document.getElementById('teamActiveAdmins').textContent = teamMembers.filter((m) => m.status === 'Active' && (m.role === 'Owner' || m.role === 'Admin')).length;
         document.getElementById('teamPendingInvites').textContent = teamMembers.filter((m) => m.status === 'Pending').length;
 
         const list = teamMembers.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(q) && (role === 'all' || m.role === role));
         document.getElementById('teamTableBody').innerHTML = list.map((m) => `
           <tr class="hover:bg-white/[0.02] transition">
             <td class="px-5 py-3.5">
-              <div class="font-semibold text-nexus-text">${m.name}</div>
-              <div class="text-[11px] text-nexus-muted">${m.email}</div>
+              <div class="font-semibold text-nexus-text">${escapeHtml(m.name)}</div>
+              <div class="text-[11px] text-nexus-muted">${escapeHtml(m.email)}</div>
             </td>
-            <td class="px-5 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-nexus-text text-[11px] font-semibold">${m.role}</span></td>
-            <td class="px-5 py-3.5">${statusBadge(m.status)}</td>
-            <td class="px-5 py-3.5 text-nexus-muted">${m.lastActive}</td>
+            <td class="px-5 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-nexus-text text-[11px] font-semibold">${escapeHtml(m.role)}</span></td>
+            <td class="px-5 py-3.5">${statusBadge(escapeHtml(m.status))}</td>
+            <td class="px-5 py-3.5 text-nexus-muted">${escapeHtml(m.lastActive)}</td>
           </tr>`).join('');
       }
+
 
       document.getElementById('teamSearchInput').addEventListener('input', renderTeam);
       document.getElementById('teamRoleFilter').addEventListener('change', renderTeam);
@@ -2334,22 +2923,79 @@
       // -------------------------------------------------------------------
       // 9. SETTINGS
       // -------------------------------------------------------------------
+      const SETTINGS_STORAGE_KEY = 'nexusCoreWorkspaceSettings';
+      const settingsNameInput = document.getElementById('settingsWorkspaceName');
+      const settingsRegionSelect = document.getElementById('settingsRegion');
+      const settingsApiKeyInput = document.getElementById('apiKeyInput');
+      const settingsToggles = Array.from(document.querySelectorAll('#page-settings .toggle-checkbox'));
+
+      function loadWorkspaceSettings() {
+        try {
+          const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved.workspaceName && typeof saved.workspaceName === 'string') {
+            settingsNameInput.value = saved.workspaceName;
+            document.getElementById('sidebarWorkspaceName').textContent = saved.workspaceName;
+          }
+          if (saved.region && Array.from(settingsRegionSelect.options).some((opt) => opt.value === saved.region)) {
+            settingsRegionSelect.value = saved.region;
+          }
+          if (Array.isArray(saved.notifications)) {
+            settingsToggles.forEach((toggle, idx) => {
+              if (typeof saved.notifications[idx] === 'boolean') {
+                toggle.checked = saved.notifications[idx];
+              }
+            });
+          }
+          if (saved.apiKey && typeof saved.apiKey === 'string') {
+            settingsApiKeyInput.value = saved.apiKey;
+          }
+        } catch (err) {
+          // Ignore storage read errors in restricted environments
+        }
+      }
+
+      function saveWorkspaceSettings() {
+        const newName = settingsNameInput.value.trim() || 'Northstar Labs';
+        settingsNameInput.value = newName;
+        document.getElementById('sidebarWorkspaceName').textContent = newName;
+
+        const payload = {
+          workspaceName: newName,
+          region: settingsRegionSelect.value,
+          notifications: settingsToggles.map((toggle) => toggle.checked),
+          apiKey: settingsApiKeyInput.value
+        };
+
+        try {
+          localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          // Ignore storage write errors in restricted environments
+        }
+      }
+
       document.getElementById('copyApiKeyBtn').addEventListener('click', () => {
-        const input = document.getElementById('apiKeyInput');
-        input.select();
-        document.execCommand('copy');
+        settingsApiKeyInput.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(settingsApiKeyInput.value).catch(() => document.execCommand('copy'));
+        } else {
+          document.execCommand('copy');
+        }
         showToast('API key copied to clipboard');
       });
       document.getElementById('regenApiKeyBtn').addEventListener('click', () => {
         const randHex = () => Math.random().toString(16).substring(2, 6);
-        document.getElementById('apiKeyInput').value = `nxc_live_${randHex()}••••••••••••${randHex()}`;
-        showToast('New API key generated (simulated)');
+        settingsApiKeyInput.value = `nxc_live_${randHex()}••••••••••••${randHex()}`;
+        showToast('New API key generated — click Save Changes to save');
       });
       document.getElementById('saveSettingsBtn').addEventListener('click', () => {
-        const newName = document.getElementById('settingsWorkspaceName').value.trim() || 'Northstar Labs';
-        document.getElementById('sidebarWorkspaceName').textContent = newName;
-        showToast('Workspace settings saved');
+        saveWorkspaceSettings();
+        showToast('All workspace settings saved');
       });
+
+      loadWorkspaceSettings();
+
 
       // -------------------------------------------------------------------
       // INITIALIZE ALL MODULES
