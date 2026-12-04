@@ -2010,13 +2010,19 @@
       };
       const providerCycle = ['Operational', 'Degraded', 'Outage'];
 
+            const getProviderStatus = (provider) =>
+        Object.prototype.hasOwnProperty.call(providerStatus, provider)
+          ? providerStatus[provider]
+          : 'Unknown';
+
       const getAvailability = (m) => {
         if (m.status !== 'Active') return 'Unavailable';
-        const pStatus = providerStatus[m.provider] || 'Operational';
-        if (pStatus === 'Outage') return 'Unavailable';
+        const pStatus = getProviderStatus(m.provider);
+        if (pStatus === 'Outage' || pStatus === 'Unknown') return 'Unavailable';
         if (pStatus === 'Degraded' || m.deployment !== 'Production') return 'Limited';
         return 'Available';
       };
+
 
       function renderProviderMonitor() {
         const availCard = document.getElementById('aiAvailableModels')?.closest('.rounded-2xl');
@@ -2036,31 +2042,38 @@
           `;
           availCard.appendChild(wrap);
 
-          wrap.addEventListener('click', (e) => {
+                    wrap.addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-provider-toggle]');
             if (!btn) return;
             const prov = btn.dataset.providerToggle;
-            const nextStatus = providerCycle[(providerCycle.indexOf(providerStatus[prov]) + 1) % providerCycle.length];
+            if (!Object.prototype.hasOwnProperty.call(providerStatus, prov)) return;
+            const currentIndex = providerCycle.indexOf(providerStatus[prov]);
+            const nextStatus = currentIndex === -1
+              ? providerCycle[0]
+              : providerCycle[(currentIndex + 1) % providerCycle.length];
             providerStatus[prov] = nextStatus;
             updateAIOverview();
             renderAIModels();
             updateAIDetails();
             showToast(`${prov} status set to ${nextStatus}`);
           });
+
         }
 
         const listEl = document.getElementById('aiProviderMonitorList');
         if (!listEl) return;
-        listEl.innerHTML = Object.entries(providerStatus).map(([prov, st]) => `
+                listEl.innerHTML = Object.entries(providerStatus).map(([prov, st]) => `
           <button
             type="button"
             data-provider-toggle="${prov}"
+            aria-label="${prov} status: ${st}. Activate to change simulated provider status"
             class="p-3 rounded-xl bg-nexus-raised hover:bg-[#1a2535] border border-nexus-border flex items-center justify-between gap-2 text-left transition"
           >
             <span class="text-xs font-semibold text-nexus-text truncate">${prov}</span>
             ${statusBadge(st)}
           </button>
         `).join('');
+
       }
 
 
@@ -2134,7 +2147,7 @@
         document.getElementById('aiDetailName').textContent = m.name;
         document.getElementById('aiDetailDescription').textContent = m.description;
         document.getElementById('aiDetailId').textContent = m.id;
-        document.getElementById('aiDetailProvider').textContent = `${m.provider} (${providerStatus[m.provider] || 'Operational'})`;
+        document.getElementById('aiDetailProvider').textContent = `${m.provider} (${getProviderStatus(m.provider)})`;
         document.getElementById('aiDetailVersion').textContent = m.version;
         document.getElementById('aiDetailType').textContent = m.type;
         document.getElementById('aiDetailDeployment').textContent = m.deployment;
