@@ -2002,13 +2002,93 @@
       ];
       let selectedModelId = aiModels[0].id;
 
-      const getAvailability = (m) => m.status !== 'Active' ? 'Unavailable' : (m.deployment !== 'Production' ? 'Limited' : 'Available');
+            const providerStatus = {
+        'Northstar AI': 'Operational',
+        'Google': 'Operational',
+        'Anthropic': 'Operational',
+        'OpenAI': 'Operational'
+      };
+      const providerCycle = ['Operational', 'Degraded', 'Outage'];
+
+      const getAvailability = (m) => {
+        if (m.status !== 'Active') return 'Unavailable';
+        const pStatus = providerStatus[m.provider] || 'Operational';
+        if (pStatus === 'Outage') return 'Unavailable';
+        if (pStatus === 'Degraded' || m.deployment !== 'Production') return 'Limited';
+        return 'Available';
+      };
+
+      function renderProviderMonitor() {
+        const availCard = document.getElementById('aiAvailableModels')?.closest('.rounded-2xl');
+        if (!availCard) return;
+
+        let wrap = document.getElementById('aiProviderMonitorWrap');
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.id = 'aiProviderMonitorWrap';
+          wrap.className = 'mt-5 pt-4 border-t border-nexus-border';
+          wrap.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span class="text-[11px] font-semibold text-nexus-text">Provider Availability Monitor</span>
+              <span class="text-[10px] text-nexus-muted">Simulated · Tap provider to test status</span>
+            </div>
+            <div id="aiProviderMonitorList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+          `;
+          availCard.appendChild(wrap);
+
+          wrap.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-provider-toggle]');
+            if (!btn) return;
+            const prov = btn.dataset.providerToggle;
+            const nextStatus = providerCycle[(providerCycle.indexOf(providerStatus[prov]) + 1) % providerCycle.length];
+            providerStatus[prov] = nextStatus;
+            updateAIOverview();
+            renderAIModels();
+            updateAIDetails();
+            showToast(`${prov} status set to ${nextStatus}`);
+          });
+        }
+
+        const listEl = document.getElementById('aiProviderMonitorList');
+        if (!listEl) return;
+        listEl.innerHTML = Object.entries(providerStatus).map(([prov, st]) => `
+          <button
+            type="button"
+            data-provider-toggle="${prov}"
+            class="p-3 rounded-xl bg-nexus-raised hover:bg-[#1a2535] border border-nexus-border flex items-center justify-between gap-2 text-left transition"
+          >
+            <span class="text-xs font-semibold text-nexus-text truncate">${prov}</span>
+            ${statusBadge(st)}
+          </button>
+        `).join('');
+      }
+
+
+            const clampVal = (val, min, max) => Math.min(max, Math.max(min, val));
+            function getModelHealthScore(m) {
+        const successScore = clampVal(Number(m.success) || 0, 0, 100);
+        const responseTimeScore = clampVal(100 - ((Number(m.responseTime) || 0) / 500) * 100, 0, 100);
+        const latencyScore = clampVal(100 - ((Number(m.latency) || 0) / 400) * 100, 0, 100);
+        const errorScore = clampVal(100 - (Number(m.error) || 0) * 10, 0, 100);
+        const avail = getAvailability(m);
+        const availFactor = avail === 'Available' ? 1 : (avail === 'Limited' ? 0.75 : 0);
+        const weighted =
+          (successScore * 0.5) +
+          (errorScore * 0.2) +
+          (latencyScore * 0.15) +
+          (responseTimeScore * 0.15);
+        return weighted * availFactor;
+      }
+
 
       function updateAIOverview() {
         const active = aiModels.filter((m) => m.status === 'Active');
         const counts = { Available: 0, Limited: 0, Unavailable: 0 };
         aiModels.forEach((m) => counts[getAvailability(m)]++);
-        const health = active.length ? active.reduce((s, m) => s + m.success, 0) / active.length : 0;
+        const health = active.length
+          ? active.reduce((s, m) => s + getModelHealthScore(m), 0) / active.length
+          : 0;
+
 
         document.getElementById('aiTotalModels').textContent = aiModels.length;
         document.getElementById('aiActiveModels').textContent = active.length;
@@ -2017,6 +2097,7 @@
         document.getElementById('aiAvailableModels').textContent = counts.Available;
         document.getElementById('aiLimitedModels').textContent = counts.Limited;
         document.getElementById('aiUnavailableModels').textContent = counts.Unavailable;
+        renderProviderMonitor();
       }
 
       function renderAIModels() {
@@ -2025,7 +2106,7 @@
         const pr = document.getElementById('aiModelProviderFilter').value;
 
         const list = aiModels.filter((m) => {
-          const text = `${m.name} ${m.id} ${m.provider} ${m.type}`.toLowerCase();
+          const text = `${m.name} ${m.id} ${m.provider} ${m.version} ${m.type} ${m.deployment}`.toLowerCase();
           return text.includes(q) && (st === 'all' || m.status === st) && (pr === 'all' || m.provider === pr);
         });
 
@@ -2053,7 +2134,7 @@
         document.getElementById('aiDetailName').textContent = m.name;
         document.getElementById('aiDetailDescription').textContent = m.description;
         document.getElementById('aiDetailId').textContent = m.id;
-        document.getElementById('aiDetailProvider').textContent = m.provider;
+        document.getElementById('aiDetailProvider').textContent = `${m.provider} (${providerStatus[m.provider] || 'Operational'})`;
         document.getElementById('aiDetailVersion').textContent = m.version;
         document.getElementById('aiDetailType').textContent = m.type;
         document.getElementById('aiDetailDeployment').textContent = m.deployment;
