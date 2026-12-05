@@ -1158,47 +1158,188 @@
             </div>
           </section>
 
-
-                
-          <!-- Incident & Maintenance Log -->
-          <div class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg">
-            <div class="flex items-center justify-between gap-3 mb-4">
+          <!-- Incident Management Module -->
+          <div id="infraIncidentModule" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg">
+            <!-- Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-nexus-border">
               <div>
-                <h2 class="font-display font-bold text-[15px] text-nexus-text">Incident &amp; Maintenance Log</h2>
-                <p class="text-xs text-nexus-muted mt-0.5">Recent operational notices and resolved events</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">INCIDENT MANAGEMENT</div>
+                  <span class="px-2 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-[10px] font-semibold text-nexus-muted">Simulated</span>
+                </div>
+                <h2 class="font-display font-bold text-base text-nexus-text mt-1">Incident Response &amp; Workflow</h2>
+                <p class="text-xs text-nexus-muted mt-0.5">Track severity, affected services, status workflow, and full chronological timelines.</p>
               </div>
-              <span class="px-2.5 py-1 rounded-full bg-nexus-raised border border-nexus-border text-nexus-muted text-[11px] font-semibold">Simulated</span>
+              <button
+                id="incOpenCreateBtn"
+                type="button"
+                class="h-10 px-4 rounded-xl bg-nexus-accent hover:brightness-110 active:scale-[0.98] text-[#06201b] font-bold text-xs inline-flex items-center justify-center gap-1.5 transition shrink-0"
+              >
+                + New Incident
+              </button>
             </div>
-            <div class="space-y-3">
-              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div class="flex items-center gap-2.5">
-                    <span class="px-2.5 py-0.5 rounded-full bg-nexus-amber/15 border border-nexus-amber/30 text-nexus-amber text-[10px] font-bold uppercase">Degraded</span>
-                    <strong class="text-nexus-text text-sm">Elevated query latency on Analytics Engine APAC</strong>
-                  </div>
-                  <p class="text-xs text-nexus-muted mt-1.5">Auto-scaling triggered for read replicas in Singapore zone; traffic rerouting active.</p>
-                </div>
-                <span class="text-[11px] text-nexus-muted shrink-0">18 min ago</span>
+
+            <!-- Incident KPI Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 my-4">
+              <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                <span class="block text-[10px] text-nexus-muted uppercase">Total Incidents</span>
+                <strong id="incCountTotal" class="block font-display text-lg font-bold text-nexus-text tabular-nums mt-1">0</strong>
               </div>
-              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div class="flex items-center gap-2.5">
-                    <span class="px-2.5 py-0.5 rounded-full bg-nexus-accent/15 border border-nexus-accent/30 text-nexus-accent text-[10px] font-bold uppercase">Resolved</span>
-                    <strong class="text-nexus-text text-sm">Scheduled TLS certificate rotation on Auth &amp; Edge Proxy</strong>
-                  </div>
-                  <p class="text-xs text-nexus-muted mt-1.5">Zero-downtime rollout completed across all 12 global edge PoPs.</p>
-                </div>
-                <span class="text-[11px] text-nexus-muted shrink-0">Yesterday</span>
+              <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                <span class="block text-[10px] text-nexus-muted uppercase">Active (Unresolved)</span>
+                <strong id="incCountActive" class="block font-display text-lg font-bold text-nexus-amber tabular-nums mt-1">0</strong>
               </div>
-              <div class="p-4 rounded-xl bg-nexus-raised border border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div class="flex items-center gap-2.5">
-                    <span class="px-2.5 py-0.5 rounded-full bg-nexus-accent/15 border border-nexus-accent/30 text-nexus-accent text-[10px] font-bold uppercase">Resolved</span>
-                    <strong class="text-nexus-text text-sm">Vector Store EU-Central index compaction</strong>
+              <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                <span class="block text-[10px] text-nexus-muted uppercase">Critical Active</span>
+                <strong id="incCountCritical" class="block font-display text-lg font-bold text-nexus-danger tabular-nums mt-1">0</strong>
+              </div>
+              <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                <span class="block text-[10px] text-nexus-muted uppercase">Resolved</span>
+                <strong id="incCountResolved" class="block font-display text-lg font-bold text-nexus-accent tabular-nums mt-1">0</strong>
+              </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="p-3.5 rounded-xl bg-nexus-raised/60 border border-nexus-border mb-4 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <input
+                  id="incSearchInput"
+                  type="search"
+                  placeholder="Search ID, title or description..."
+                  autocomplete="off"
+                  class="w-full h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent"
+                />
+                <select id="incSeverityFilter" aria-label="Filter incidents by severity" class="nexus-select w-full h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                  <option value="all">All Severities</option>
+                  <option value="Critical">Critical</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+                <select id="incStatusFilter" aria-label="Filter incidents by status" class="nexus-select w-full h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                  <option value="all">All Statuses</option>
+                  <option value="Open">Open</option>
+                  <option value="Investigating">Investigating</option>
+                  <option value="Identified">Identified</option>
+                  <option value="Resolved">Resolved</option>
+                </select>
+                <select id="incServiceFilter" aria-label="Filter incidents by affected service" class="nexus-select w-full h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                  <option value="all">All Services</option>
+                </select>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-nexus-muted">
+                <span id="incResultCount" class="font-semibold text-nexus-text">0 incidents</span>
+                <button
+                  id="incResetFiltersBtn"
+                  type="button"
+                  disabled
+                  class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-[11px] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            </div>
+
+            <!-- 2-Column Workspace: Incident List + Details & Timeline -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+              <!-- Incident List -->
+              <div class="xl:col-span-5 space-y-2.5">
+                <div class="text-[10px] font-bold tracking-[1.6px] text-nexus-muted uppercase">INCIDENT QUEUE</div>
+                <div id="incListContainer" class="space-y-2.5"></div>
+              </div>
+
+              <!-- Incident Details & Chronological Timeline -->
+              <div id="incDetailPanel" class="xl:col-span-7 rounded-2xl bg-nexus-raised/50 border border-nexus-border p-4 sm:p-5">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-nexus-border">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span id="incDetailId" class="font-mono text-xs font-bold text-nexus-accent">—</span>
+                      <span id="incDetailSeverity"></span>
+                      <span id="incDetailStatus"></span>
+                    </div>
+                    <h3 id="incDetailTitle" class="font-display font-bold text-base text-nexus-text mt-2">Select an incident</h3>
+                    <p id="incDetailDescription" class="text-xs text-nexus-muted leading-relaxed mt-1.5">—</p>
                   </div>
-                  <p class="text-xs text-nexus-muted mt-1.5">Background compaction finished; memory utilization reduced by 14%.</p>
+                  <button
+                    id="incDetailEditBtn"
+                    type="button"
+                    class="h-9 px-3.5 rounded-xl bg-nexus-panel hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition shrink-0"
+                  >
+                    ✎ Edit Incident
+                  </button>
                 </div>
-                <span class="text-[11px] text-nexus-muted shrink-0">3 days ago</span>
+
+                <!-- Affected Service & Timestamps -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 py-4 border-b border-nexus-border text-xs">
+                  <div class="p-3 rounded-xl bg-nexus-panel border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Affected Service</span>
+                    <strong id="incDetailService" class="block text-nexus-text mt-1">—</strong>
+                  </div>
+                  <div class="p-3 rounded-xl bg-nexus-panel border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Reported At</span>
+                    <strong id="incDetailCreated" class="block font-mono text-[11px] text-nexus-text tabular-nums mt-1">—</strong>
+                  </div>
+                  <div class="p-3 rounded-xl bg-nexus-panel border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Last Updated</span>
+                    <strong id="incDetailUpdated" class="block font-mono text-[11px] text-nexus-text tabular-nums mt-1">—</strong>
+                  </div>
+                  <div class="p-3 rounded-xl bg-nexus-panel border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Resolved At</span>
+                    <strong id="incDetailResolved" class="block font-mono text-[11px] text-nexus-muted tabular-nums mt-1">Not resolved</strong>
+                  </div>
+                </div>
+
+                <!-- Status Workflow -->
+                <div class="py-4 border-b border-nexus-border">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+                    <div>
+                      <div class="text-[10px] font-bold tracking-[1.6px] text-nexus-muted uppercase">STATUS WORKFLOW</div>
+                      <div class="text-[11px] text-nexus-muted mt-0.5">Open → Investigating → Identified → Resolved</div>
+                    </div>
+                    <button
+                      id="incAdvanceStatusBtn"
+                      type="button"
+                      class="h-8 px-3 rounded-lg bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-[11px] transition shrink-0"
+                    >
+                      Advance Status
+                    </button>
+                  </div>
+
+                  <div id="incWorkflowStages" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3"></div>
+
+                  <div id="incWorkflowControls" class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" data-inc-status="Open" class="h-8 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-nexus-danger text-[11px] font-semibold transition">Open</button>
+                    <button type="button" data-inc-status="Investigating" class="h-8 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-nexus-amber text-[11px] font-semibold transition">Investigating</button>
+                    <button type="button" data-inc-status="Identified" class="h-8 px-2.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-nexus-blue text-[11px] font-semibold transition">Identified</button>
+                    <button type="button" data-inc-status="Resolved" class="h-8 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-nexus-accent text-[11px] font-semibold transition">Resolved</button>
+                  </div>
+                </div>
+
+                <!-- Chronological Timeline & Activity Updates -->
+                <div class="pt-4">
+                  <div class="flex items-center justify-between gap-2 mb-3">
+                    <span class="text-[10px] font-bold tracking-[1.6px] text-nexus-muted uppercase">CHRONOLOGICAL TIMELINE</span>
+                    <span id="incTimelineCount" class="text-[10px] font-mono text-nexus-muted tabular-nums">0 updates</span>
+                  </div>
+
+                  <form id="incNoteForm" class="flex flex-col sm:flex-row gap-2 mb-3.5">
+                    <input
+                      id="incNoteInput"
+                      type="text"
+                      required
+                      placeholder="Add an investigation update or mitigation note..."
+                      class="flex-1 h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent"
+                    />
+                    <button
+                      type="submit"
+                      class="h-9 px-3.5 rounded-lg bg-nexus-panel hover:bg-[#1d293a] border border-nexus-border text-nexus-accent font-semibold text-xs transition shrink-0"
+                    >
+                      + Post Update
+                    </button>
+                  </form>
+
+                  <ol id="incTimelineList" class="space-y-2.5 text-xs"></ol>
+                </div>
               </div>
             </div>
           </div>
@@ -1890,6 +2031,58 @@
         <div class="flex justify-end gap-2.5 pt-2">
           <button type="button" data-close-modal="inviteModal" class="h-10 px-4 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs font-semibold">Cancel</button>
           <button type="submit" class="h-10 px-4 rounded-xl bg-nexus-accent text-[#06201b] text-xs font-bold">Send Invite</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Create / Edit Incident Modal -->
+  <div id="incidentModal" role="dialog" aria-modal="true" aria-labelledby="incidentModalTitle" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-nexus-panel border border-nexus-border p-6 shadow-2xl max-h-[88vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">INCIDENT MANAGEMENT</div>
+          <h3 id="incidentModalTitle" class="font-display font-bold text-lg text-nexus-text mt-1">Create New Incident</h3>
+        </div>
+        <button type="button" data-close-modal="incidentModal" aria-label="Close modal" class="w-8 h-8 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text hover:text-nexus-accent">&times;</button>
+      </div>
+      <form id="incidentForm" class="space-y-4">
+        <input id="incEditIdInput" type="hidden" value="" />
+        <div>
+          <label for="incTitleInput" class="block text-xs text-nexus-muted mb-1.5">Incident Title</label>
+          <input id="incTitleInput" type="text" required placeholder="e.g., Elevated API timeout on EU-West cluster" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="incSeverityInput" class="block text-xs text-nexus-muted mb-1.5">Severity</label>
+            <select id="incSeverityInput" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+              <option value="Critical">Critical</option>
+              <option value="High" selected>High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label for="incStatusInput" class="block text-xs text-nexus-muted mb-1.5">Workflow Status</label>
+            <select id="incStatusInput" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+              <option value="Open">Open</option>
+              <option value="Investigating">Investigating</option>
+              <option value="Identified">Identified</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="incServiceInput" class="block text-xs text-nexus-muted mb-1.5">Affected Service</label>
+          <select id="incServiceInput" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent"></select>
+        </div>
+        <div>
+          <label for="incDescInput" class="block text-xs text-nexus-muted mb-1.5">Incident Description</label>
+          <textarea id="incDescInput" rows="3" required placeholder="Describe customer impact, observed symptoms, and initial mitigation..." class="w-full p-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent resize-y"></textarea>
+        </div>
+        <div class="flex justify-end gap-2.5 pt-2">
+          <button type="button" data-close-modal="incidentModal" class="h-10 px-4 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs font-semibold">Cancel</button>
+          <button id="incSubmitBtn" type="submit" class="h-10 px-4 rounded-xl bg-nexus-accent text-[#06201b] text-xs font-bold">Create Incident</button>
         </div>
       </form>
     </div>
@@ -3425,6 +3618,667 @@
       setInterval(tickInfraUptime, 1000);
 
 
+      // -------------------------------------------------------------------
+      // 5B. INCIDENT MANAGEMENT MODULE (ALL 7 CAPABILITIES)
+      // -------------------------------------------------------------------
+      const INC_WORKFLOW_STEPS = ['Open', 'Investigating', 'Identified', 'Resolved'];
+      const escInc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[ch]));
+
+      const fmtIncDateTime = (d) => d
+        ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(d)
+        : '—';
+
+      const incNowMs = Date.now();
+      let incSeqCounter = 1005;
+
+      const infraIncidents = [
+        {
+          id: 'INC-1004',
+          title: 'Elevated query latency on Analytics Engine APAC',
+          description: 'Read replica saturation in Singapore zone caused p95 query latency to exceed 180 ms and 1 node to drop offline. Traffic rerouting and auto-scaling are underway.',
+          severity: 'Critical',
+          status: 'Investigating',
+          serviceId: 'SVC-ANL-03',
+          createdAt: new Date(incNowMs - 24 * 60000),
+          updatedAt: new Date(incNowMs - 8 * 60000),
+          resolvedAt: null,
+          timeline: [
+            { type: 'created', label: 'Incident Created', detail: 'Automated health alert triggered (184 ms latency, 11/12 active nodes).', at: new Date(incNowMs - 24 * 60000) },
+            { type: 'status', label: 'Open → Investigating', detail: 'On-call SRE acknowledged alert and began Singapore read-replica diagnostics.', at: new Date(incNowMs - 18 * 60000) },
+            { type: 'note', label: 'Investigation Update', detail: 'Auto-scaling initiated for two additional read replicas; partial traffic shifted to backup pool.', at: new Date(incNowMs - 8 * 60000) }
+          ]
+        },
+        {
+          id: 'INC-1003',
+          title: 'Intermittent spike in ingestion queue lag (US-West)',
+          description: 'Batch ingestion workers experienced brief backlog growth during peak telemetry flush window. Root cause traced to worker memory ceiling.',
+          severity: 'High',
+          status: 'Identified',
+          serviceId: 'SVC-PIP-05',
+          createdAt: new Date(incNowMs - 95 * 60000),
+          updatedAt: new Date(incNowMs - 32 * 60000),
+          resolvedAt: null,
+          timeline: [
+            { type: 'created', label: 'Incident Created', detail: 'Queue lag threshold crossed 45s on US-West ingestion pipeline.', at: new Date(incNowMs - 95 * 60000) },
+            { type: 'status', label: 'Open → Investigating', detail: 'Telemetry team inspected partition throughput and consumer memory metrics.', at: new Date(incNowMs - 70 * 60000) },
+            { type: 'status', label: 'Investigating → Identified', detail: 'Root cause identified: memory limit throttling batch worker concurrency; patch queued.', at: new Date(incNowMs - 32 * 60000) }
+          ]
+        },
+        {
+          id: 'INC-1002',
+          title: 'Transient gateway rate-limit counter drift',
+          description: 'Short-lived Redis sync delay caused minor rate-limit header drift on secondary US-East gateway pods without dropping valid traffic.',
+          severity: 'Medium',
+          status: 'Open',
+          serviceId: 'SVC-GW-02',
+          createdAt: new Date(incNowMs - 140 * 60000),
+          updatedAt: new Date(incNowMs - 140 * 60000),
+          resolvedAt: null,
+          timeline: [
+            { type: 'created', label: 'Incident Created', detail: 'Detected minor quota counter sync delay across US-East edge pods.', at: new Date(incNowMs - 140 * 60000) }
+          ]
+        },
+        {
+          id: 'INC-1001',
+          title: 'Scheduled TLS certificate rotation verification',
+          description: 'Zero-downtime TLS certificate rotation across 12 global edge PoPs completed with brief synthetic probe jitter during reload.',
+          severity: 'Low',
+          status: 'Resolved',
+          serviceId: 'SVC-EDG-06',
+          createdAt: new Date(incNowMs - 22 * 3600000),
+          updatedAt: new Date(incNowMs - 20 * 3600000),
+          resolvedAt: new Date(incNowMs - 20 * 3600000),
+          timeline: [
+            { type: 'created', label: 'Incident Created', detail: 'Logged synthetic handshake jitter during TLS rotation rollout.', at: new Date(incNowMs - 22 * 3600000) },
+            { type: 'status', label: 'Open → Investigating', detail: 'Verified handshake metrics across EU, US, and APAC edge nodes.', at: new Date(incNowMs - 21.5 * 3600000) },
+            { type: 'status', label: 'Investigating → Identified', detail: 'Confirmed expected 2-second certificate cache refresh behavior.', at: new Date(incNowMs - 21 * 3600000) },
+            { type: 'status', label: 'Identified → Resolved', detail: 'Zero-downtime rotation verified healthy across all 36 global edge nodes.', at: new Date(incNowMs - 20 * 3600000) }
+          ]
+        }
+      ];
+
+      let selectedIncidentId = infraIncidents[0].id;
+
+      const INC_STORAGE_KEY = 'nexusCoreInfraIncidents_v1';
+
+      function getAllowedNextIncStatus(currentStatus) {
+        const idx = INC_WORKFLOW_STEPS.indexOf(currentStatus);
+        if (idx === -1) return 'Open';
+        return idx < INC_WORKFLOW_STEPS.length - 1 ? INC_WORKFLOW_STEPS[idx + 1] : 'Open';
+      }
+
+      function isStrictIncTransitionAllowed(currentStatus, targetStatus) {
+        return targetStatus === getAllowedNextIncStatus(currentStatus);
+      }
+
+      function saveIncidentsToStorage() {
+        try {
+          localStorage.setItem(INC_STORAGE_KEY, JSON.stringify({
+            seq: incSeqCounter,
+            incidents: infraIncidents
+          }));
+        } catch (err) {
+          // Ignore storage write errors
+        }
+      }
+
+      function loadIncidentsFromStorage() {
+        try {
+          const raw = localStorage.getItem(INC_STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.incidents)) return;
+          const toDate = (v) => {
+            if (!v) return null;
+            const d = new Date(v);
+            return Number.isNaN(d.getTime()) ? null : d;
+          };
+          const validSevs = ['Critical', 'High', 'Medium', 'Low'];
+          const restored = parsed.incidents
+            .filter((item) => item && item.id && item.title)
+            .map((item) => ({
+              id: String(item.id),
+              title: String(item.title),
+              description: String(item.description || ''),
+              severity: validSevs.includes(item.severity) ? item.severity : 'Medium',
+              status: INC_WORKFLOW_STEPS.includes(item.status) ? item.status : 'Open',
+              serviceId: String(item.serviceId || infraServices[0].id),
+              createdAt: toDate(item.createdAt) || new Date(),
+              updatedAt: toDate(item.updatedAt) || new Date(),
+              resolvedAt: item.status === 'Resolved' ? (toDate(item.resolvedAt) || new Date()) : null,
+              timeline: Array.isArray(item.timeline)
+                ? item.timeline.map((ev) => ({
+                    type: String(ev.type || 'note'),
+                    label: String(ev.label || 'Update'),
+                    detail: String(ev.detail || ''),
+                    at: toDate(ev.at) || new Date()
+                  }))
+                : []
+            }));
+          infraIncidents.splice(0, infraIncidents.length, ...restored);
+          const maxNum = infraIncidents.reduce((mx, item) => {
+            const m = String(item.id).match(/(\d+)$/);
+            return m ? Math.max(mx, Number(m[1])) : mx;
+          }, 1000);
+          incSeqCounter = Math.max(Number(parsed.seq) || 1005, maxNum + 1);
+          selectedIncidentId = infraIncidents[0] ? infraIncidents[0].id : null;
+        } catch (err) {
+          // Ignore storage read errors
+        }
+      }
+
+      loadIncidentsFromStorage();
+
+      function getIncServiceLabel(serviceId) {
+        const svc = infraServices.find((item) => item.id === serviceId);
+        return svc ? `${svc.name} (${svc.id})` : (serviceId || 'Unknown Service');
+      }
+
+      function populateIncServiceSelects() {
+        const filterEl = document.getElementById('incServiceFilter');
+        const formEl = document.getElementById('incServiceInput');
+        if (filterEl) {
+          filterEl.innerHTML = '<option value="all">All Services</option>' +
+            infraServices.map((s) => `<option value="${escInc(s.id)}">${escInc(s.name)}</option>`).join('');
+        }
+        if (formEl) {
+          formEl.innerHTML = infraServices.map((s) => `<option value="${escInc(s.id)}">${escInc(s.name)} (${escInc(s.region)})</option>`).join('');
+        }
+      }
+
+      function incSeverityBadge(sev) {
+        if (sev === 'Critical') {
+          return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-500/15 text-nexus-danger border border-rose-500/35">Critical</span>';
+        }
+        if (sev === 'High') {
+          return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-nexus-amber border border-amber-500/35">High</span>';
+        }
+        if (sev === 'Medium') {
+          return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-500/15 text-nexus-blue border border-blue-500/35">Medium</span>';
+        }
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-500/15 text-nexus-muted border border-nexus-border">Low</span>';
+      }
+
+      function incStatusBadge(st) {
+        if (st === 'Open') {
+          return '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-nexus-danger border border-rose-500/30"><span class="w-1.5 h-1.5 rounded-full bg-nexus-danger"></span>Open</span>';
+        }
+        if (st === 'Investigating') {
+          return '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-nexus-amber border border-amber-500/30"><span class="w-1.5 h-1.5 rounded-full bg-nexus-amber"></span>Investigating</span>';
+        }
+        if (st === 'Identified') {
+          return '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/15 text-nexus-blue border border-blue-500/30"><span class="w-1.5 h-1.5 rounded-full bg-nexus-blue"></span>Identified</span>';
+        }
+        return '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-nexus-accent border border-emerald-500/30"><span class="w-1.5 h-1.5 rounded-full bg-nexus-accent"></span>Resolved</span>';
+      }
+
+      function getFilteredIncidents() {
+        const q = (document.getElementById('incSearchInput')?.value || '').trim().toLowerCase();
+        const sev = document.getElementById('incSeverityFilter')?.value || 'all';
+        const st = document.getElementById('incStatusFilter')?.value || 'all';
+        const svc = document.getElementById('incServiceFilter')?.value || 'all';
+
+        return infraIncidents.filter((inc) => {
+          const svcLabel = getIncServiceLabel(inc.serviceId).toLowerCase();
+          const matchQ = !q || `${inc.id} ${inc.title} ${inc.description} ${svcLabel}`.toLowerCase().includes(q);
+          const matchSev = sev === 'all' || inc.severity === sev;
+          const matchSt = st === 'all' || inc.status === st;
+          const matchSvc = svc === 'all' || inc.serviceId === svc;
+          return matchQ && matchSev && matchSt && matchSvc;
+        });
+      }
+
+      function renderIncidentKPIs() {
+        const total = infraIncidents.length;
+        const active = infraIncidents.filter((i) => i.status !== 'Resolved').length;
+        const critActive = infraIncidents.filter((i) => i.status !== 'Resolved' && i.severity === 'Critical').length;
+        const resolved = total - active;
+
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setTxt('incCountTotal', total);
+        setTxt('incCountActive', active);
+        setTxt('incCountCritical', critActive);
+        setTxt('incCountResolved', resolved);
+      }
+
+      function renderIncidentDetails(filteredList) {
+        const inc = filteredList.find((item) => item.id === selectedIncidentId)
+          || filteredList[0]
+          || null;
+
+        const editBtn = document.getElementById('incDetailEditBtn');
+        const advBtn = document.getElementById('incAdvanceStatusBtn');
+        const noteForm = document.getElementById('incNoteForm');
+        const workflowControls = document.getElementById('incWorkflowControls');
+
+        if (!inc) {
+          const isFilterEmpty = infraIncidents.length > 0;
+          selectedIncidentId = null;
+          document.getElementById('incDetailId').textContent = '—';
+          document.getElementById('incDetailTitle').textContent = isFilterEmpty ? 'No matching incidents' : 'No incidents recorded';
+          document.getElementById('incDetailDescription').textContent = isFilterEmpty
+            ? 'No incidents match your current search or filters. Reset filters to inspect existing incidents.'
+            : 'Create a new incident to start tracking workflow and timeline events.';
+          document.getElementById('incDetailSeverity').innerHTML = '';
+          document.getElementById('incDetailStatus').innerHTML = '';
+          document.getElementById('incDetailService').textContent = '—';
+          document.getElementById('incDetailCreated').textContent = '—';
+          document.getElementById('incDetailUpdated').textContent = '—';
+          document.getElementById('incDetailResolved').textContent = '—';
+          document.getElementById('incWorkflowStages').innerHTML = '';
+          document.getElementById('incTimelineCount').textContent = '0 updates';
+          document.getElementById('incTimelineList').innerHTML = '';
+          if (editBtn) {
+            editBtn.disabled = true;
+            editBtn.classList.add('opacity-40', 'cursor-not-allowed');
+          }
+          if (advBtn) {
+            advBtn.disabled = true;
+            advBtn.textContent = 'Advance Status';
+            delete advBtn.dataset.nextStatus;
+            advBtn.classList.add('opacity-40', 'cursor-not-allowed');
+          }
+          if (noteForm) noteForm.classList.add('hidden');
+          if (workflowControls) workflowControls.classList.add('hidden');
+          return;
+        }
+
+        selectedIncidentId = inc.id;
+        if (editBtn) {
+          editBtn.disabled = false;
+          editBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+        }
+        if (advBtn) advBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+        if (noteForm) noteForm.classList.remove('hidden');
+        if (workflowControls) workflowControls.classList.remove('hidden');
+
+        document.getElementById('incDetailId').textContent = inc.id;
+        document.getElementById('incDetailTitle').textContent = inc.title;
+        document.getElementById('incDetailDescription').textContent = inc.description;
+        document.getElementById('incDetailSeverity').innerHTML = incSeverityBadge(inc.severity);
+        document.getElementById('incDetailStatus').innerHTML = incStatusBadge(inc.status);
+        document.getElementById('incDetailService').textContent = getIncServiceLabel(inc.serviceId);
+        document.getElementById('incDetailCreated').textContent = fmtIncDateTime(inc.createdAt);
+        document.getElementById('incDetailUpdated').textContent = fmtIncDateTime(inc.updatedAt);
+
+        const resolvedEl = document.getElementById('incDetailResolved');
+        if (resolvedEl) {
+          resolvedEl.textContent = inc.resolvedAt ? fmtIncDateTime(inc.resolvedAt) : 'Not resolved yet';
+          resolvedEl.className = `block font-mono text-[11px] tabular-nums mt-1 ${inc.resolvedAt ? 'text-nexus-accent' : 'text-nexus-muted'}`;
+        }
+
+        // Workflow stepper
+        const curIdx = INC_WORKFLOW_STEPS.indexOf(inc.status);
+        if (advBtn) {
+          if (curIdx >= 0 && curIdx < INC_WORKFLOW_STEPS.length - 1) {
+            const nextStep = INC_WORKFLOW_STEPS[curIdx + 1];
+            advBtn.disabled = false;
+            advBtn.textContent = `Move to ${nextStep} →`;
+            advBtn.dataset.nextStatus = nextStep;
+          } else {
+            advBtn.disabled = false;
+            advBtn.textContent = '↺ Reopen Incident';
+            advBtn.dataset.nextStatus = 'Open';
+          }
+        }
+
+        const stageStyles = {
+          Open: 'border-rose-500/45 bg-rose-500/15 text-nexus-danger',
+          Investigating: 'border-amber-500/45 bg-amber-500/15 text-nexus-amber',
+          Identified: 'border-blue-500/45 bg-blue-500/15 text-nexus-blue',
+          Resolved: 'border-emerald-500/45 bg-emerald-500/15 text-nexus-accent'
+        };
+
+        document.getElementById('incWorkflowStages').innerHTML = INC_WORKFLOW_STEPS.map((step, idx) => {
+          const isCurrent = idx === curIdx;
+          const isDone = idx < curIdx;
+          const cls = isCurrent
+            ? stageStyles[step]
+            : (isDone ? 'border-emerald-500/30 bg-emerald-500/5 text-nexus-text' : 'border-nexus-border bg-nexus-panel/50 text-nexus-muted opacity-65');
+          const prefix = isDone ? '✓' : `${idx + 1}.`;
+          return `
+            <div class="rounded-lg border px-2.5 py-2 text-[11px] font-semibold flex items-center justify-between gap-1 ${cls}">
+              <span class="truncate">${prefix} ${step}</span>
+              ${isCurrent ? '<span class="text-[9px] uppercase tracking-wider shrink-0">Now</span>' : ''}
+            </div>`;
+        }).join('');
+
+        // Strict workflow buttons: only next valid step (or Open to reopen) enabled
+        const allowedNext = getAllowedNextIncStatus(inc.status);
+        document.querySelectorAll('#incWorkflowControls button[data-inc-status]').forEach((btn) => {
+          const st = btn.dataset.incStatus;
+          const active = st === inc.status;
+          const canMove = st === allowedNext;
+          btn.disabled = !canMove;
+          btn.setAttribute('aria-pressed', String(active));
+          btn.classList.toggle('ring-1', active);
+          btn.classList.toggle('ring-nexus-accent', active);
+          btn.classList.toggle('opacity-40', !active && !canMove);
+          btn.classList.toggle('cursor-not-allowed', !canMove);
+          btn.title = active
+            ? `Current status: ${st}`
+            : (canMove ? (inc.status === 'Resolved' ? 'Reopen incident to Open' : `Move to ${st}`) : `Next allowed step: ${allowedNext}`);
+        });
+
+        // Chronological Timeline (Oldest -> Newest)
+        const sortedEvents = [...inc.timeline].sort((a, b) => a.at - b.at);
+        document.getElementById('incTimelineCount').textContent = `${sortedEvents.length} ${sortedEvents.length === 1 ? 'event' : 'events'}`;
+        document.getElementById('incTimelineList').innerHTML = sortedEvents.map((ev, idx) => {
+          const dotCls = ev.type === 'created'
+            ? 'bg-nexus-danger'
+            : (ev.type === 'status' ? 'bg-nexus-accent' : (ev.type === 'edit' ? 'bg-nexus-blue' : 'bg-nexus-amber'));
+          return `
+            <li class="p-3 rounded-xl bg-nexus-panel border border-nexus-border">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0 ${dotCls}"></span>
+                  <strong class="text-nexus-text text-xs">${idx + 1}. ${escInc(ev.label)}</strong>
+                </div>
+                <span class="font-mono text-[10px] text-nexus-muted tabular-nums">${fmtIncDateTime(ev.at)}</span>
+              </div>
+              <p class="text-[11px] text-nexus-muted mt-1.5 leading-relaxed">${escInc(ev.detail)}</p>
+            </li>`;
+        }).join('');
+      }
+
+      function renderIncidents() {
+        renderIncidentKPIs();
+        const filtered = getFilteredIncidents();
+        const listEl = document.getElementById('incListContainer');
+
+        if (filtered.length && !filtered.some((i) => i.id === selectedIncidentId)) {
+          selectedIncidentId = filtered[0].id;
+        }
+
+        if (listEl) {
+          listEl.innerHTML = filtered.length
+            ? filtered.map((inc) => {
+                const isSel = inc.id === selectedIncidentId;
+                const cardCls = isSel
+                  ? 'bg-nexus-accent/10 border-nexus-accent/50'
+                  : 'bg-nexus-raised hover:bg-[#1a2535] border-nexus-border';
+                return `
+                  <button
+                    type="button"
+                    data-inc-id="${escInc(inc.id)}"
+                    aria-pressed="${isSel}"
+                    class="w-full text-left p-3.5 rounded-xl border transition ${cardCls}"
+                  >
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                      <span class="font-mono text-[11px] font-bold text-nexus-accent">${escInc(inc.id)}</span>
+                      <div class="flex items-center gap-1.5">
+                        ${incSeverityBadge(inc.severity)}
+                        ${incStatusBadge(inc.status)}
+                      </div>
+                    </div>
+                    <div class="font-semibold text-xs sm:text-sm text-nexus-text mt-2 leading-snug">${escInc(inc.title)}</div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-[10px] text-nexus-muted">
+                      <span class="truncate max-w-[200px]">${escInc(getIncServiceLabel(inc.serviceId))}</span>
+                      <span class="font-mono tabular-nums shrink-0">${fmtIncDateTime(inc.createdAt)}</span>
+                    </div>
+                  </button>`;
+              }).join('')
+            : '<div class="p-6 rounded-xl bg-nexus-raised/50 border border-nexus-border text-center text-xs text-nexus-muted">No incidents match the active filters.</div>';
+        }
+
+        const countEl = document.getElementById('incResultCount');
+        if (countEl) {
+          countEl.textContent = `Showing ${filtered.length} of ${infraIncidents.length} ${infraIncidents.length === 1 ? 'incident' : 'incidents'}`;
+        }
+
+        const resetBtn = document.getElementById('incResetFiltersBtn');
+        if (resetBtn) {
+          const hasFilter = Boolean(
+            (document.getElementById('incSearchInput')?.value || '').trim() ||
+            (document.getElementById('incSeverityFilter')?.value || 'all') !== 'all' ||
+            (document.getElementById('incStatusFilter')?.value || 'all') !== 'all' ||
+            (document.getElementById('incServiceFilter')?.value || 'all') !== 'all'
+          );
+          resetBtn.disabled = !hasFilter;
+        }
+
+        renderIncidentDetails(filtered);
+      }
+
+      function updateIncidentWorkflowStatus(inc, nextStatus, customNote = '') {
+        if (!inc || !INC_WORKFLOW_STEPS.includes(nextStatus)) return;
+        if (inc.status === nextStatus) {
+          showToast(`${inc.id} is already ${nextStatus}`);
+          return;
+        }
+
+        if (!isStrictIncTransitionAllowed(inc.status, nextStatus)) {
+          showToast(`Strict workflow: next allowed step is ${getAllowedNextIncStatus(inc.status)}`);
+          return;
+        }
+
+        const prevStatus = inc.status;
+        const now = new Date();
+        inc.status = nextStatus;
+        inc.updatedAt = now;
+        inc.resolvedAt = nextStatus === 'Resolved' ? now : null;
+
+        const isReopen = prevStatus === 'Resolved' && nextStatus !== 'Resolved';
+        const label = isReopen ? `Reopened (${prevStatus} → ${nextStatus})` : `${prevStatus} → ${nextStatus}`;
+        const detail = customNote || (
+          nextStatus === 'Resolved'
+            ? 'Incident marked resolved; service stability verified.'
+            : (isReopen
+              ? 'Incident reopened for further investigation.'
+              : `Workflow progressed from ${prevStatus} to ${nextStatus}.`)
+        );
+
+        inc.timeline.push({ type: 'status', label, detail, at: now });
+        saveIncidentsToStorage();
+        renderIncidents();
+        showToast(`${inc.id}: ${prevStatus} → ${nextStatus}`);
+      }
+
+      function openIncidentModalFor(inc = null) {
+        const titleHeading = document.getElementById('incidentModalTitle');
+        const submitBtn = document.getElementById('incSubmitBtn');
+        const editIdInput = document.getElementById('incEditIdInput');
+        const titleInput = document.getElementById('incTitleInput');
+        const sevInput = document.getElementById('incSeverityInput');
+        const statusInput = document.getElementById('incStatusInput');
+        const serviceInput = document.getElementById('incServiceInput');
+        const descInput = document.getElementById('incDescInput');
+
+        if (inc) {
+          titleHeading.textContent = `Edit Incident · ${inc.id}`;
+          submitBtn.textContent = 'Save Changes';
+          editIdInput.value = inc.id;
+          titleInput.value = inc.title;
+          sevInput.value = inc.severity;
+          statusInput.value = inc.status;
+          serviceInput.value = inc.serviceId;
+          descInput.value = inc.description;
+        } else {
+          titleHeading.textContent = 'Create New Incident';
+          submitBtn.textContent = 'Create Incident';
+          editIdInput.value = '';
+          titleInput.value = '';
+          sevInput.value = 'High';
+          statusInput.value = 'Open';
+          serviceInput.value = selectedInfraServiceId || infraServices[0].id;
+          descInput.value = '';
+        }
+
+        const allowedModalStatuses = inc
+          ? [inc.status, getAllowedNextIncStatus(inc.status)]
+          : ['Open'];
+        Array.from(statusInput.options).forEach((opt) => {
+          opt.disabled = !allowedModalStatuses.includes(opt.value);
+        });
+
+        openModal('incidentModal');
+      }
+
+      // Event Wiring for Section 5B
+      populateIncServiceSelects();
+
+      document.getElementById('incOpenCreateBtn')?.addEventListener('click', () => openIncidentModalFor(null));
+
+      document.getElementById('incDetailEditBtn')?.addEventListener('click', () => {
+        const inc = infraIncidents.find((item) => item.id === selectedIncidentId);
+        if (inc) openIncidentModalFor(inc);
+      });
+
+      document.getElementById('incListContainer')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-inc-id]');
+        if (!btn) return;
+        selectedIncidentId = btn.dataset.incId;
+        renderIncidents();
+      });
+
+      document.getElementById('incAdvanceStatusBtn')?.addEventListener('click', (e) => {
+        const inc = infraIncidents.find((item) => item.id === selectedIncidentId);
+        const nextStatus = e.currentTarget.dataset.nextStatus;
+        if (inc && nextStatus) updateIncidentWorkflowStatus(inc, nextStatus);
+      });
+
+      document.getElementById('incWorkflowControls')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-inc-status]');
+        if (!btn) return;
+        const inc = infraIncidents.find((item) => item.id === selectedIncidentId);
+        if (inc) updateIncidentWorkflowStatus(inc, btn.dataset.incStatus);
+      });
+
+      document.getElementById('incNoteForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inc = infraIncidents.find((item) => item.id === selectedIncidentId);
+        const input = document.getElementById('incNoteInput');
+        const note = (input?.value || '').trim();
+        if (!inc || !note) return;
+        const now = new Date();
+        inc.updatedAt = now;
+        inc.timeline.push({ type: 'note', label: 'Investigation Update', detail: note, at: now });
+        input.value = '';
+        saveIncidentsToStorage();
+        renderIncidents();
+        showToast(`Update added to ${inc.id}`);
+      });
+
+      ['incSearchInput', 'incSeverityFilter', 'incStatusFilter', 'incServiceFilter'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', renderIncidents);
+      });
+
+      document.getElementById('incResetFiltersBtn')?.addEventListener('click', () => {
+        document.getElementById('incSearchInput').value = '';
+        document.getElementById('incSeverityFilter').value = 'all';
+        document.getElementById('incStatusFilter').value = 'all';
+        document.getElementById('incServiceFilter').value = 'all';
+        renderIncidents();
+        showToast('Incident filters reset');
+      });
+
+      document.getElementById('incidentForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('incEditIdInput').value.trim();
+        const title = document.getElementById('incTitleInput').value.trim();
+        const severity = document.getElementById('incSeverityInput').value;
+        const status = document.getElementById('incStatusInput').value;
+        const serviceId = document.getElementById('incServiceInput').value;
+        const description = document.getElementById('incDescInput').value.trim();
+        if (!title || !description) return;
+
+        const now = new Date();
+
+        if (editId) {
+          const inc = infraIncidents.find((item) => item.id === editId);
+          if (!inc) return;
+          const changes = [];
+          if (inc.title !== title) changes.push(`Title updated`);
+          if (inc.description !== description) changes.push(`Description updated`);
+          if (inc.severity !== severity) changes.push(`Severity: ${inc.severity} → ${severity}`);
+          if (inc.serviceId !== serviceId) changes.push(`Affected service changed to ${getIncServiceLabel(serviceId)}`);
+          const statusChanged = inc.status !== status;
+          const prevStatus = inc.status;
+
+          if (statusChanged && !isStrictIncTransitionAllowed(prevStatus, status)) {
+            showToast(`Strict workflow: next allowed step is ${getAllowedNextIncStatus(prevStatus)}`);
+            return;
+          }
+
+          inc.title = title;
+          inc.description = description;
+          inc.severity = severity;
+          inc.serviceId = serviceId;
+          inc.status = status;
+          inc.updatedAt = now;
+          if (status === 'Resolved' && !inc.resolvedAt) inc.resolvedAt = now;
+          if (status !== 'Resolved') inc.resolvedAt = null;
+
+          if (changes.length) {
+            inc.timeline.push({ type: 'edit', label: 'Incident Details Updated', detail: changes.join(' · '), at: now });
+          }
+          if (statusChanged) {
+            inc.timeline.push({ type: 'status', label: `${prevStatus} → ${status}`, detail: 'Status updated via incident editor.', at: now });
+          }
+
+          saveIncidentsToStorage();
+          closeModal('incidentModal');
+          renderIncidents();
+          showToast(`Updated ${inc.id}`);
+        } else {
+          const newId = `INC-${incSeqCounter++}`;
+          const newInc = {
+            id: newId,
+            title,
+            description,
+            severity,
+            status: 'Open',
+            serviceId,
+            createdAt: now,
+            updatedAt: now,
+            resolvedAt: null,
+            timeline: [
+              { type: 'created', label: 'Incident Created', detail: `Logged as ${severity} severity affecting ${getIncServiceLabel(serviceId)}.`, at: now }
+            ]
+          };
+          if (status !== 'Open') {
+            newInc.timeline.push({ type: 'status', label: `Open → ${status}`, detail: `Initial workflow status set to ${status}.`, at: now });
+          }
+          infraIncidents.unshift(newInc);
+          selectedIncidentId = newId;
+
+          // Clear filters if they would hide the newly created incident
+          if (!getFilteredIncidents().some((item) => item.id === newId)) {
+            document.getElementById('incSearchInput').value = '';
+            document.getElementById('incSeverityFilter').value = 'all';
+            document.getElementById('incStatusFilter').value = 'all';
+            document.getElementById('incServiceFilter').value = 'all';
+          }
+
+          saveIncidentsToStorage();
+          closeModal('incidentModal');
+          renderIncidents();
+          showToast(`Incident ${newId} created`);
+        }
+      });
+
+      const incidentModalEl = document.getElementById('incidentModal');
+      if (incidentModalEl) {
+        incidentModalEl.addEventListener('click', (e) => {
+          if (e.target === incidentModalEl) closeModal('incidentModal');
+        });
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && incidentModalEl && !incidentModalEl.classList.contains('hidden')) {
+          closeModal('incidentModal');
+        }
+      });
+
+      renderIncidents();
+            
 
       // -------------------------------------------------------------------
       // 6. AI INTELLIGENCE
