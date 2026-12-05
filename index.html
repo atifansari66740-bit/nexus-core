@@ -748,40 +748,66 @@
         </section>
 
         <!-- =============================================================== -->
-        <!-- PAGE 4: INFRASTRUCTURE (NEWLY COMPLETED)                        -->
+        <!-- PAGE 4: INFRASTRUCTURE (DYNAMIC HEALTH MONITORING)              -->
         <!-- =============================================================== -->
         <section class="page-view" id="page-infrastructure">
-          <div class="mb-7">
-            <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">OBSERVABILITY</div>
-            <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Infrastructure</h1>
-            <p class="text-nexus-muted text-sm mt-1.5 max-w-xl">
-              Real-time service inventory, regional cluster health, compute load, and incident tracking.
-            </p>
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">
+            <div>
+              <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">OBSERVABILITY</div>
+              <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Infrastructure</h1>
+              <p class="text-nexus-muted text-sm mt-1.5 max-w-xl">
+                Dynamic service health checks, regional cluster telemetry, compute load, and incident tracking.
+              </p>
+              <div id="infraHealthMeta" class="inline-flex items-center gap-2 mt-2.5 text-[11px] text-nexus-muted tabular-nums" aria-live="polite">
+                <span class="w-1.5 h-1.5 rounded-full bg-nexus-accent animate-pulse"></span>
+                <span>Initializing health probes...</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button
+                id="infraAutoCheckBtn"
+                type="button"
+                aria-pressed="true"
+                class="h-10 px-3.5 rounded-xl bg-[#14251f] border border-[#28453b] text-nexus-accent font-semibold text-xs inline-flex items-center gap-2 transition"
+              >
+                <span class="w-1.5 h-1.5 rounded-full bg-nexus-accent"></span>
+                Auto-Check: ON (10s)
+              </button>
+              <button
+                id="infraRunCheckBtn"
+                type="button"
+                class="h-10 px-4 rounded-xl bg-nexus-accent hover:brightness-110 active:scale-[0.98] text-[#06201b] font-bold text-xs inline-flex items-center justify-center gap-1.5 transition shrink-0"
+              >
+                ↻ Run Health Check
+              </button>
+            </div>
           </div>
 
           <!-- 4 Infrastructure KPIs -->
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
             <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
               <div class="text-xs text-nexus-muted">Active Regions</div>
-              <div class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">12</div>
-              <div class="text-[11px] text-nexus-accent mt-2">EU · US · APAC · Global</div>
+              <div id="infraActiveRegions" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">4 / 4</div>
+              <div id="infraRegionsMeta" class="text-[11px] text-nexus-accent mt-2">EU · US · APAC · Global</div>
             </article>
             <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
               <div class="text-xs text-nexus-muted">Cluster Uptime</div>
-              <div class="font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2">99.98%</div>
-              <div class="text-[11px] text-nexus-muted mt-2">30-day rolling average</div>
+              <div id="infraClusterUptime" class="font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2">99.96%</div>
+              <div class="text-[11px] text-nexus-muted mt-2">Live rolling average</div>
             </article>
             <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
               <div class="text-xs text-nexus-muted">CPU / Memory Load</div>
-              <div class="font-display font-bold text-2xl sm:text-3xl text-nexus-blue tabular-nums mt-2">64% <span class="text-lg text-nexus-muted font-semibold">/ 58%</span></div>
-              <div class="text-[11px] text-nexus-muted mt-2">Balanced across nodes</div>
+              <div id="infraComputeLoad" class="font-display font-bold text-2xl sm:text-3xl text-nexus-blue tabular-nums mt-2">62% <span class="text-lg text-nexus-muted font-semibold">/ 59%</span></div>
+              <div id="infraComputeMeta" class="text-[11px] text-nexus-muted mt-2">Balanced across nodes</div>
             </article>
             <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
               <div class="text-xs text-nexus-muted">Open Incidents</div>
-              <div class="font-display font-bold text-2xl sm:text-3xl text-nexus-amber tabular-nums mt-2">1</div>
-              <div class="text-[11px] text-nexus-amber mt-2">1 degraded service monitored</div>
+              <div id="infraOpenIncidents" class="font-display font-bold text-2xl sm:text-3xl text-nexus-amber tabular-nums mt-2">1</div>
+              <div id="infraIncidentMeta" class="text-[11px] text-nexus-amber mt-2">1 degraded service monitored</div>
             </article>
           </div>
+
 
           <!-- Service Inventory & Health -->
           <div class="rounded-2xl bg-nexus-panel border border-nexus-border shadow-lg overflow-hidden mb-6">
@@ -815,6 +841,97 @@
             </div>
           </div>
 
+          <!-- Service Details Interface -->
+          <section id="infraServiceDetails" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg mb-6">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-nexus-border">
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">SERVICE INSPECTION</div>
+                <div class="flex flex-wrap items-center gap-2.5 mt-1">
+                  <h2 id="infraDetailName" class="font-display font-bold text-base text-nexus-text">Inference Cluster EU-West</h2>
+                  <span id="infraDetailStatus"></span>
+                </div>
+                <p class="text-xs text-nexus-muted mt-1">Select any service row above to inspect live health telemetry and node allocation.</p>
+              </div>
+              <button
+                id="infraProbeSingleBtn"
+                type="button"
+                class="h-9 px-3.5 rounded-xl bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition shrink-0"
+              >
+                ↻ Probe Service
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4">
+              <!-- Metadata List -->
+              <div class="lg:col-span-6 divide-y divide-nexus-border/60 text-xs">
+                <div class="py-2.5 flex items-center justify-between gap-3">
+                  <span class="text-nexus-muted">Service ID</span>
+                  <strong id="infraDetailId" class="font-mono text-nexus-accent">—</strong>
+                </div>
+                <div class="py-2.5 flex items-center justify-between gap-3">
+                  <span class="text-nexus-muted">Region &amp; Zone</span>
+                  <strong id="infraDetailRegion" class="text-nexus-text text-right">—</strong>
+                </div>
+                <div class="py-2.5 flex items-center justify-between gap-3">
+                  <span class="text-nexus-muted">Health Endpoint</span>
+                  <strong id="infraDetailEndpoint" class="font-mono text-[11px] text-nexus-text truncate max-w-[240px] sm:max-w-[320px]">—</strong>
+                </div>
+                <div class="py-2.5 flex items-center justify-between gap-3">
+                  <span class="text-nexus-muted">Node Capacity</span>
+                  <strong id="infraDetailNodes" class="tabular-nums text-nexus-text">—</strong>
+                </div>
+                <div class="py-2.5 flex items-center justify-between gap-3">
+                  <span class="text-nexus-muted">Last Health Probe</span>
+                  <strong id="infraDetailChecked" class="tabular-nums text-nexus-text">—</strong>
+                </div>
+              </div>
+
+              <!-- Live Telemetry & Resource Bars -->
+              <div class="lg:col-span-6 flex flex-col justify-between gap-4">
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Response Time</span>
+                    <strong id="infraDetailLatency" class="block font-display text-lg font-bold text-nexus-text tabular-nums mt-1">—</strong>
+                  </div>
+                  <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Uptime (30d)</span>
+                    <strong id="infraDetailUptime" class="block font-display text-lg font-bold text-nexus-accent tabular-nums mt-1">—</strong>
+                  </div>
+                  <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Error Rate</span>
+                    <strong id="infraDetailErrorRate" class="block font-display text-lg font-bold text-nexus-text tabular-nums mt-1">—</strong>
+                  </div>
+                  <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Total Probes</span>
+                    <strong id="infraDetailProbes" class="block font-display text-lg font-bold text-nexus-blue tabular-nums mt-1">—</strong>
+                  </div>
+                </div>
+
+                <div class="space-y-3">
+                  <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                      <span class="text-nexus-muted">CPU Utilization</span>
+                      <strong id="infraDetailCpu" class="text-nexus-text tabular-nums">0%</strong>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-nexus-raised overflow-hidden">
+                      <div id="infraDetailCpuBar" class="h-full rounded-full bg-nexus-blue transition-all duration-300" style="width:0%"></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                      <span class="text-nexus-muted">Memory Utilization</span>
+                      <strong id="infraDetailMem" class="text-nexus-text tabular-nums">0%</strong>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-nexus-raised overflow-hidden">
+                      <div id="infraDetailMemBar" class="h-full rounded-full bg-nexus-accent transition-all duration-300" style="width:0%"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+                
           <!-- Incident & Maintenance Log -->
           <div class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg">
             <div class="flex items-center justify-between gap-3 mb-4">
@@ -2081,32 +2198,278 @@
 
 
       // -------------------------------------------------------------------
-      // 5. INFRASTRUCTURE MONITOR
+      // 5. INFRASTRUCTURE MONITOR (DYNAMIC HEALTH CHECK ENGINE)
       // -------------------------------------------------------------------
+      const clampInfra = (val, min, max) => Math.min(max, Math.max(min, val));
+
       const infraServices = [
-        { name: 'Inference Cluster EU-West', region: 'EU', status: 'Operational', latency: '42 ms', uptime: '99.99%', nodes: '24 / 24' },
-        { name: 'API Gateway US-East', region: 'US', status: 'Operational', latency: '31 ms', uptime: '99.99%', nodes: '18 / 18' },
-        { name: 'Analytics Engine APAC', region: 'APAC', status: 'Degraded', latency: '184 ms', uptime: '99.82%', nodes: '11 / 12' },
-        { name: 'Vector Store EU-Central', region: 'EU', status: 'Operational', latency: '28 ms', uptime: '99.98%', nodes: '16 / 16' },
-        { name: 'Ingestion Pipelines US-West', region: 'US', status: 'Operational', latency: '54 ms', uptime: '99.97%', nodes: '20 / 20' },
-        { name: 'Auth & Edge Proxy Global', region: 'Global', status: 'Operational', latency: '19 ms', uptime: '100.00%', nodes: '36 / 36' }
+        { id: 'SVC-INF-01', name: 'Inference Cluster EU-West', region: 'EU', zone: 'eu-west-1a', endpoint: 'https://inference-eu.nexuscore.internal/health', status: 'Operational', baseLatency: 42, latencyMs: 42, uptimePct: 99.99, activeNodes: 24, totalNodes: 24, cpuPct: 68, memPct: 62, errorRatePct: 0.08, lastChecked: new Date(), checkCount: 1 },
+        { id: 'SVC-GW-02', name: 'API Gateway US-East', region: 'US', zone: 'us-east-1b', endpoint: 'https://gateway-us.nexuscore.internal/health', status: 'Operational', baseLatency: 31, latencyMs: 31, uptimePct: 99.99, activeNodes: 18, totalNodes: 18, cpuPct: 54, memPct: 49, errorRatePct: 0.05, lastChecked: new Date(), checkCount: 1 },
+        { id: 'SVC-ANL-03', name: 'Analytics Engine APAC', region: 'APAC', zone: 'ap-southeast-1c', endpoint: 'https://analytics-apac.nexuscore.internal/health', status: 'Degraded', baseLatency: 92, latencyMs: 184, uptimePct: 99.82, activeNodes: 11, totalNodes: 12, cpuPct: 84, memPct: 79, errorRatePct: 1.85, lastChecked: new Date(), checkCount: 1 },
+        { id: 'SVC-VEC-04', name: 'Vector Store EU-Central', region: 'EU', zone: 'eu-central-1a', endpoint: 'https://vector-eu.nexuscore.internal/health', status: 'Operational', baseLatency: 28, latencyMs: 28, uptimePct: 99.98, activeNodes: 16, totalNodes: 16, cpuPct: 59, memPct: 66, errorRatePct: 0.06, lastChecked: new Date(), checkCount: 1 },
+        { id: 'SVC-PIP-05', name: 'Ingestion Pipelines US-West', region: 'US', zone: 'us-west-2a', endpoint: 'https://pipelines-us.nexuscore.internal/health', status: 'Operational', baseLatency: 54, latencyMs: 54, uptimePct: 99.97, activeNodes: 20, totalNodes: 20, cpuPct: 63, memPct: 57, errorRatePct: 0.14, lastChecked: new Date(), checkCount: 1 },
+        { id: 'SVC-EDG-06', name: 'Auth & Edge Proxy Global', region: 'Global', zone: 'global-anycast', endpoint: 'https://edge-auth.nexuscore.internal/health', status: 'Operational', baseLatency: 19, latencyMs: 19, uptimePct: 100.00, activeNodes: 36, totalNodes: 36, cpuPct: 46, memPct: 41, errorRatePct: 0.02, lastChecked: new Date(), checkCount: 1 }
       ];
+
+      let infraAutoCheckEnabled = true;
+      let infraAutoCheckTimer = null;
+      let infraCheckCycle = 1;
+      let infraLastCheckAt = new Date();
+
+      function evaluateInfraServiceHealth(s) {
+        if (s.activeNodes === 0 || s.latencyMs >= 320 || s.errorRatePct >= 5) return 'Down';
+        if (s.activeNodes < s.totalNodes || s.latencyMs >= 150 || s.errorRatePct >= 1) return 'Degraded';
+        return 'Operational';
+      }
+
+      function probeInfraService(s, now) {
+        const roll = Math.random();
+
+        if (s.status === 'Down') {
+          if (roll < 0.55) {
+            s.activeNodes = Math.max(1, s.totalNodes - 1);
+            s.latencyMs = Math.round(rand(165, 225));
+            s.errorRatePct = Number(rand(1.4, 2.8).toFixed(2));
+            s.cpuPct = Math.round(rand(76, 88));
+            s.memPct = Math.round(rand(72, 84));
+          } else {
+            s.activeNodes = 0;
+            s.latencyMs = Math.round(rand(360, 540));
+            s.errorRatePct = Number(rand(6.5, 14.0).toFixed(2));
+            s.cpuPct = 0;
+            s.memPct = Math.round(rand(8, 18));
+          }
+        } else if (s.status === 'Degraded') {
+          if (roll < 0.40) {
+            s.activeNodes = s.totalNodes;
+            s.latencyMs = Math.round(s.baseLatency + rand(-6, 12));
+            s.errorRatePct = Number(rand(0.04, 0.25).toFixed(2));
+            s.cpuPct = Math.round(rand(48, 66));
+            s.memPct = Math.round(rand(46, 64));
+          } else if (roll > 0.90) {
+            s.activeNodes = 0;
+            s.latencyMs = Math.round(rand(350, 520));
+            s.errorRatePct = Number(rand(6.0, 12.5).toFixed(2));
+            s.cpuPct = 0;
+            s.memPct = Math.round(rand(10, 20));
+          } else {
+            s.activeNodes = Math.max(1, s.totalNodes - 1);
+            s.latencyMs = Math.round(clampInfra(s.latencyMs + rand(-18, 24), 155, 275));
+            s.errorRatePct = Number(clampInfra(s.errorRatePct + rand(-0.35, 0.45), 1.05, 4.2).toFixed(2));
+            s.cpuPct = Math.round(clampInfra(s.cpuPct + rand(-5, 6), 72, 93));
+            s.memPct = Math.round(clampInfra(s.memPct + rand(-4, 5), 68, 90));
+          }
+        } else {
+          if (roll < 0.08) {
+            s.activeNodes = Math.max(1, s.totalNodes - 1);
+            s.latencyMs = Math.round(rand(160, 235));
+            s.errorRatePct = Number(rand(1.2, 2.9).toFixed(2));
+            s.cpuPct = Math.round(rand(78, 91));
+            s.memPct = Math.round(rand(72, 86));
+          } else {
+            s.activeNodes = s.totalNodes;
+            s.latencyMs = Math.round(clampInfra(s.baseLatency + rand(-7, 11), 12, 125));
+            s.errorRatePct = Number(clampInfra(s.errorRatePct + rand(-0.04, 0.05), 0.01, 0.45).toFixed(2));
+            s.cpuPct = Math.round(clampInfra(s.cpuPct + rand(-5, 5), 34, 76));
+            s.memPct = Math.round(clampInfra(s.memPct + rand(-4, 4), 32, 74));
+          }
+        }
+
+        s.status = evaluateInfraServiceHealth(s);
+        const uptimeDelta = s.status === 'Down' ? -0.08 : (s.status === 'Degraded' ? -0.02 : 0.005);
+        s.uptimePct = Number(clampInfra(s.uptimePct + uptimeDelta, 98.50, 100.00).toFixed(2));
+        s.lastChecked = now;
+        s.checkCount += 1;
+      }
+
+      function updateInfraKPIs() {
+        const regions = Array.from(new Set(infraServices.map((s) => s.region)));
+        const activeRegions = regions.filter((reg) => infraServices.some((s) => s.region === reg && s.status !== 'Down'));
+        const avgUptime = infraServices.reduce((sum, s) => sum + s.uptimePct, 0) / infraServices.length;
+        const avgCpu = Math.round(infraServices.reduce((sum, s) => sum + s.cpuPct, 0) / infraServices.length);
+        const avgMem = Math.round(infraServices.reduce((sum, s) => sum + s.memPct, 0) / infraServices.length);
+        const degradedCount = infraServices.filter((s) => s.status === 'Degraded').length;
+        const downCount = infraServices.filter((s) => s.status === 'Down').length;
+        const incidentCount = degradedCount + downCount;
+
+        document.getElementById('infraActiveRegions').textContent = `${activeRegions.length} / ${regions.length}`;
+        document.getElementById('infraRegionsMeta').textContent = `${regions.join(' · ')} (${infraServices.length} services)`;
+        document.getElementById('infraClusterUptime').textContent = `${avgUptime.toFixed(2)}%`;
+        document.getElementById('infraComputeLoad').innerHTML = `${avgCpu}% <span class="text-lg text-nexus-muted font-semibold">/ ${avgMem}%</span>`;
+        document.getElementById('infraComputeMeta').textContent = avgCpu >= 75 || avgMem >= 75 ? 'Elevated cluster load detected' : 'Balanced across nodes';
+
+        const incEl = document.getElementById('infraOpenIncidents');
+        const incMetaEl = document.getElementById('infraIncidentMeta');
+        incEl.textContent = incidentCount;
+
+        if (downCount > 0) {
+          incEl.className = 'font-display font-bold text-2xl sm:text-3xl text-nexus-danger tabular-nums mt-2';
+          incMetaEl.className = 'text-[11px] text-nexus-danger mt-2';
+          incMetaEl.textContent = `${downCount} down${degradedCount ? ` · ${degradedCount} degraded` : ''}`;
+        } else if (degradedCount > 0) {
+          incEl.className = 'font-display font-bold text-2xl sm:text-3xl text-nexus-amber tabular-nums mt-2';
+          incMetaEl.className = 'text-[11px] text-nexus-amber mt-2';
+          incMetaEl.textContent = `${degradedCount} degraded ${degradedCount === 1 ? 'service' : 'services'} monitored`;
+        } else {
+          incEl.className = 'font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2';
+          incMetaEl.className = 'text-[11px] text-nexus-accent mt-2';
+          incMetaEl.textContent = 'All services operational';
+        }
+
+        const metaEl = document.getElementById('infraHealthMeta');
+        if (metaEl) {
+          const dotColor = infraAutoCheckEnabled ? 'bg-nexus-accent animate-pulse' : 'bg-slate-500';
+          metaEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span><span>Last health check: ${infraLastCheckAt.toLocaleTimeString()} · Probe #${infraCheckCycle}</span>`;
+        }
+      }
+
+      
+      let selectedInfraServiceId = infraServices[0].id;
+
+      function renderInfraDetails() {
+        const s = infraServices.find((item) => item.id === selectedInfraServiceId) || infraServices[0];
+        if (!s) return;
+        selectedInfraServiceId = s.id;
+
+        document.getElementById('infraDetailName').textContent = s.name;
+        document.getElementById('infraDetailStatus').innerHTML = statusBadge(s.status);
+        document.getElementById('infraDetailId').textContent = s.id;
+        document.getElementById('infraDetailRegion').textContent = `${s.region} · ${s.zone}`;
+        document.getElementById('infraDetailEndpoint').textContent = s.endpoint;
+        document.getElementById('infraDetailNodes').textContent = `${s.activeNodes} / ${s.totalNodes} active`;
+        document.getElementById('infraDetailChecked').textContent = s.lastChecked.toLocaleTimeString();
+
+        const latEl = document.getElementById('infraDetailLatency');
+        latEl.textContent = `${s.latencyMs} ms`;
+        latEl.className = `block font-display text-lg font-bold tabular-nums mt-1 ${s.latencyMs >= 320 ? 'text-nexus-danger' : (s.latencyMs >= 150 ? 'text-nexus-amber' : 'text-nexus-text')}`;
+
+        document.getElementById('infraDetailUptime').textContent = `${s.uptimePct.toFixed(2)}%`;
+
+        const errEl = document.getElementById('infraDetailErrorRate');
+        errEl.textContent = `${s.errorRatePct.toFixed(2)}%`;
+        errEl.className = `block font-display text-lg font-bold tabular-nums mt-1 ${s.errorRatePct >= 5 ? 'text-nexus-danger' : (s.errorRatePct >= 1 ? 'text-nexus-amber' : 'text-nexus-accent')}`;
+
+        document.getElementById('infraDetailProbes').textContent = `#${s.checkCount}`;
+
+        document.getElementById('infraDetailCpu').textContent = `${s.cpuPct}%`;
+        const cpuBar = document.getElementById('infraDetailCpuBar');
+        cpuBar.style.width = `${s.cpuPct}%`;
+        cpuBar.className = `h-full rounded-full transition-all duration-300 ${s.cpuPct >= 80 ? 'bg-nexus-amber' : 'bg-nexus-blue'}`;
+
+        document.getElementById('infraDetailMem').textContent = `${s.memPct}%`;
+        const memBar = document.getElementById('infraDetailMemBar');
+        memBar.style.width = `${s.memPct}%`;
+        memBar.className = `h-full rounded-full transition-all duration-300 ${s.memPct >= 80 ? 'bg-nexus-amber' : 'bg-nexus-accent'}`;
+      }
 
       function renderInfra() {
         const reg = document.getElementById('infraRegionFilter').value;
         const list = infraServices.filter((s) => reg === 'all' || s.region === reg);
-        document.getElementById('infraTableBody').innerHTML = list.map((s) => `
-          <tr class="hover:bg-white/[0.02] transition">
-            <td class="px-5 py-3.5 font-semibold text-nexus-text">${s.name}</td>
-            <td class="px-5 py-3.5 text-nexus-muted">${s.region}</td>
-            <td class="px-5 py-3.5">${statusBadge(s.status)}</td>
-            <td class="px-5 py-3.5 tabular-nums text-nexus-text">${s.latency}</td>
-            <td class="px-5 py-3.5 tabular-nums text-nexus-accent">${s.uptime}</td>
-            <td class="px-5 py-3.5 tabular-nums text-nexus-muted">${s.nodes}</td>
-          </tr>`).join('');
+        if (list.length && !list.some((s) => s.id === selectedInfraServiceId)) {
+          selectedInfraServiceId = list[0].id;
+        }
+
+        document.getElementById('infraTableBody').innerHTML = list.map((s) => {
+          const sel = s.id === selectedInfraServiceId
+            ? 'bg-nexus-accent/10 border-l-2 border-l-nexus-accent'
+            : 'hover:bg-white/[0.02]';
+          return `
+            <tr class="cursor-pointer transition ${sel}" data-service-id="${s.id}" tabindex="0" role="button">
+              <td class="px-5 py-3.5">
+                <div class="font-semibold text-nexus-text">${s.name}</div>
+                <div class="text-[10px] font-mono text-nexus-muted mt-0.5">${s.id} · Checked ${s.lastChecked.toLocaleTimeString()}</div>
+              </td>
+              <td class="px-5 py-3.5 text-nexus-muted">${s.region}</td>
+              <td class="px-5 py-3.5">${statusBadge(s.status)}</td>
+              <td class="px-5 py-3.5 tabular-nums text-nexus-text">${s.latencyMs} ms</td>
+              <td class="px-5 py-3.5 tabular-nums text-nexus-accent">${s.uptimePct.toFixed(2)}%</td>
+              <td class="px-5 py-3.5 tabular-nums text-nexus-muted">${s.activeNodes} / ${s.totalNodes}</td>
+            </tr>`;
+        }).join('');
+        updateInfraKPIs();
+        renderInfraDetails();
       }
+
+      function runInfraHealthChecks(isManual = false) {
+        const now = new Date();
+        infraCheckCycle += 1;
+        infraLastCheckAt = now;
+        infraServices.forEach((s) => probeInfraService(s, now));
+        renderInfra();
+
+        if (isManual) {
+          showToast(`Health check #${infraCheckCycle} completed (${infraServices.length} services)`);
+        }
+      }
+
+      function syncInfraAutoCheck() {
+        clearInterval(infraAutoCheckTimer);
+        const btn = document.getElementById('infraAutoCheckBtn');
+        if (btn) {
+          btn.setAttribute('aria-pressed', String(infraAutoCheckEnabled));
+          if (infraAutoCheckEnabled) {
+            btn.className = 'h-10 px-3.5 rounded-xl bg-[#14251f] border border-[#28453b] text-nexus-accent font-semibold text-xs inline-flex items-center gap-2 transition';
+            btn.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-nexus-accent"></span>Auto-Check: ON (10s)';
+          } else {
+            btn.className = 'h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-muted font-semibold text-xs inline-flex items-center gap-2 transition';
+            btn.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>Auto-Check: PAUSED';
+          }
+        }
+        if (infraAutoCheckEnabled) {
+          infraAutoCheckTimer = setInterval(() => {
+            if (!document.hidden) runInfraHealthChecks(false);
+          }, 10000);
+        }
+        updateInfraKPIs();
+      }
+
+      const infraTableBodyEl = document.getElementById('infraTableBody');
+      infraTableBodyEl.addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-service-id]');
+        if (!row) return;
+        selectedInfraServiceId = row.dataset.serviceId;
+        renderInfra();
+      });
+      infraTableBodyEl.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest('tr[data-service-id]');
+        if (!row) return;
+        e.preventDefault();
+        selectedInfraServiceId = row.dataset.serviceId;
+        renderInfra();
+      });
+
+      document.getElementById('infraProbeSingleBtn').addEventListener('click', () => {
+        const s = infraServices.find((item) => item.id === selectedInfraServiceId);
+        if (!s) return;
+        const now = new Date();
+        infraLastCheckAt = now;
+        probeInfraService(s, now);
+        renderInfra();
+        showToast(`Probed ${s.name}: ${s.status} (${s.latencyMs} ms)`);
+      });
+
       document.getElementById('infraRegionFilter').addEventListener('change', renderInfra);
+      document.getElementById('infraRunCheckBtn').addEventListener('click', () => {
+        const btn = document.getElementById('infraRunCheckBtn');
+        btn.disabled = true;
+        btn.textContent = 'Checking...';
+        runInfraHealthChecks(true);
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.textContent = '↻ Run Health Check';
+        }, 250);
+      });
+      document.getElementById('infraAutoCheckBtn').addEventListener('click', () => {
+        infraAutoCheckEnabled = !infraAutoCheckEnabled;
+        syncInfraAutoCheck();
+        showToast(infraAutoCheckEnabled ? 'Auto health checks resumed (every 10s)' : 'Auto health checks paused');
+      });
+
       renderInfra();
+      syncInfraAutoCheck();
+
+
 
       // -------------------------------------------------------------------
       // 6. AI INTELLIGENCE
