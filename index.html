@@ -1166,6 +1166,13 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">INCIDENT MANAGEMENT</div>
                   <span class="px-2 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-[10px] font-semibold text-nexus-muted">Simulated</span>
+                  <button
+                    id="incResetDataBtn"
+                    type="button"
+                    class="px-2 py-0.5 rounded-full bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border hover:border-nexus-accent/50 text-[10px] font-semibold text-nexus-muted hover:text-nexus-accent transition"
+                  >
+                    ↺ Reset Data
+                  </button>
                 </div>
                 <h2 class="font-display font-bold text-base text-nexus-text mt-1">Incident Response &amp; Workflow</h2>
                 <p class="text-xs text-nexus-muted mt-0.5">Track severity, affected services, status workflow, and full chronological timelines.</p>
@@ -1305,14 +1312,7 @@
                     </button>
                   </div>
 
-                  <div id="incWorkflowStages" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3"></div>
-
-                  <div id="incWorkflowControls" class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" data-inc-status="Open" class="h-8 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-nexus-danger text-[11px] font-semibold transition">Open</button>
-                    <button type="button" data-inc-status="Investigating" class="h-8 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-nexus-amber text-[11px] font-semibold transition">Investigating</button>
-                    <button type="button" data-inc-status="Identified" class="h-8 px-2.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-nexus-blue text-[11px] font-semibold transition">Identified</button>
-                    <button type="button" data-inc-status="Resolved" class="h-8 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-nexus-accent text-[11px] font-semibold transition">Resolved</button>
-                  </div>
+                  <div id="incWorkflowStages" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
                 </div>
 
                 <!-- Chronological Timeline & Activity Updates -->
@@ -1322,23 +1322,28 @@
                     <span id="incTimelineCount" class="text-[10px] font-mono text-nexus-muted tabular-nums">0 updates</span>
                   </div>
 
-                  <form id="incNoteForm" class="flex flex-col sm:flex-row gap-2 mb-3.5">
+                  <form id="incNoteForm" class="flex flex-col sm:flex-row gap-2.5 mb-4">
                     <input
                       id="incNoteInput"
                       type="text"
                       required
                       placeholder="Add an investigation update or mitigation note..."
-                      class="flex-1 h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent"
+                      class="w-full sm:flex-1 h-10 px-3.5 rounded-xl bg-nexus-bg border border-[#344258] text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent"
                     />
                     <button
                       type="submit"
-                      class="h-9 px-3.5 rounded-lg bg-nexus-panel hover:bg-[#1d293a] border border-nexus-border text-nexus-accent font-semibold text-xs transition shrink-0"
+                      class="h-10 px-4 rounded-xl bg-[#142722] hover:bg-[#1a332c] border border-[#24463e] text-nexus-accent font-semibold text-xs transition shrink-0"
                     >
                       + Post Update
                     </button>
                   </form>
 
                   <ol id="incTimelineList" class="space-y-2.5 text-xs"></ol>
+                  <button
+                    id="incTimelineToggleBtn"
+                    type="button"
+                    class="hidden w-full mt-2.5 h-9 rounded-xl bg-nexus-panel hover:bg-[#1d293a] border border-nexus-border text-nexus-accent font-semibold text-xs transition"
+                  ></button>
                 </div>
               </div>
             </div>
@@ -3704,6 +3709,7 @@
       ];
 
       let selectedIncidentId = infraIncidents[0].id;
+      let incTimelineExpanded = false;
 
       const INC_STORAGE_KEY = 'nexusCoreInfraIncidents_v1';
 
@@ -3773,7 +3779,29 @@
         }
       }
 
+      const defaultIncidentsSnapshot = JSON.stringify(infraIncidents);
       loadIncidentsFromStorage();
+
+      function resetIncidentData() {
+        try { localStorage.removeItem(INC_STORAGE_KEY); } catch (err) {}
+        const fresh = JSON.parse(defaultIncidentsSnapshot).map((item) => ({
+          ...item,
+          createdAt: new Date(item.createdAt),
+          updatedAt: new Date(item.updatedAt),
+          resolvedAt: item.resolvedAt ? new Date(item.resolvedAt) : null,
+          timeline: item.timeline.map((ev) => ({ ...ev, at: new Date(ev.at) }))
+        }));
+        infraIncidents.splice(0, infraIncidents.length, ...fresh);
+        incSeqCounter = 1005;
+        selectedIncidentId = infraIncidents[0] ? infraIncidents[0].id : null;
+        incTimelineExpanded = false;
+        document.getElementById('incSearchInput').value = '';
+        document.getElementById('incSeverityFilter').value = 'all';
+        document.getElementById('incStatusFilter').value = 'all';
+        document.getElementById('incServiceFilter').value = 'all';
+        renderIncidents();
+        showToast('Incident data reset');
+      }
 
       function getIncServiceLabel(serviceId) {
         const svc = infraServices.find((item) => item.id === serviceId);
@@ -3855,7 +3883,7 @@
         const editBtn = document.getElementById('incDetailEditBtn');
         const advBtn = document.getElementById('incAdvanceStatusBtn');
         const noteForm = document.getElementById('incNoteForm');
-        const workflowControls = document.getElementById('incWorkflowControls');
+        
 
         if (!inc) {
           const isFilterEmpty = infraIncidents.length > 0;
@@ -3874,6 +3902,7 @@
           document.getElementById('incWorkflowStages').innerHTML = '';
           document.getElementById('incTimelineCount').textContent = '0 updates';
           document.getElementById('incTimelineList').innerHTML = '';
+          document.getElementById('incTimelineToggleBtn')?.classList.add('hidden');
           if (editBtn) {
             editBtn.disabled = true;
             editBtn.classList.add('opacity-40', 'cursor-not-allowed');
@@ -3885,7 +3914,7 @@
             advBtn.classList.add('opacity-40', 'cursor-not-allowed');
           }
           if (noteForm) noteForm.classList.add('hidden');
-          if (workflowControls) workflowControls.classList.add('hidden');
+          
           return;
         }
 
@@ -3896,7 +3925,7 @@
         }
         if (advBtn) advBtn.classList.remove('opacity-40', 'cursor-not-allowed');
         if (noteForm) noteForm.classList.remove('hidden');
-        if (workflowControls) workflowControls.classList.remove('hidden');
+        
 
         document.getElementById('incDetailId').textContent = inc.id;
         document.getElementById('incDetailTitle').textContent = inc.title;
@@ -3935,56 +3964,66 @@
           Resolved: 'border-emerald-500/45 bg-emerald-500/15 text-nexus-accent'
         };
 
+        const allowedNext = getAllowedNextIncStatus(inc.status);
         document.getElementById('incWorkflowStages').innerHTML = INC_WORKFLOW_STEPS.map((step, idx) => {
           const isCurrent = idx === curIdx;
           const isDone = idx < curIdx;
+          const canMove = step === allowedNext;
           const cls = isCurrent
-            ? stageStyles[step]
-            : (isDone ? 'border-emerald-500/30 bg-emerald-500/5 text-nexus-text' : 'border-nexus-border bg-nexus-panel/50 text-nexus-muted opacity-65');
+            ? `${stageStyles[step]} ring-1 ring-nexus-accent cursor-default`
+            : (canMove
+              ? 'border-nexus-border bg-nexus-panel hover:border-nexus-accent text-nexus-text cursor-pointer'
+              : (isDone ? 'border-emerald-500/30 bg-emerald-500/5 text-nexus-text/80 cursor-default' : 'border-nexus-border bg-nexus-panel/40 text-nexus-muted opacity-50 cursor-not-allowed'));
           const prefix = isDone ? '✓' : `${idx + 1}.`;
+          const tip = isCurrent
+            ? `Current status: ${step}`
+            : (canMove ? (inc.status === 'Resolved' ? 'Reopen incident to Open' : `Move to ${step}`) : `Next allowed step: ${allowedNext}`);
           return `
-            <div class="rounded-lg border px-2.5 py-2 text-[11px] font-semibold flex items-center justify-between gap-1 ${cls}">
+            <button type="button" data-inc-status="${step}" ${canMove ? '' : 'disabled'} aria-pressed="${isCurrent}" title="${tip}" class="rounded-lg border px-2.5 py-2 text-[11px] font-semibold flex items-center justify-between gap-1 text-left transition ${cls}">
               <span class="truncate">${prefix} ${step}</span>
               ${isCurrent ? '<span class="text-[9px] uppercase tracking-wider shrink-0">Now</span>' : ''}
-            </div>`;
+            </button>`;
         }).join('');
 
-        // Strict workflow buttons: only next valid step (or Open to reopen) enabled
-        const allowedNext = getAllowedNextIncStatus(inc.status);
-        document.querySelectorAll('#incWorkflowControls button[data-inc-status]').forEach((btn) => {
-          const st = btn.dataset.incStatus;
-          const active = st === inc.status;
-          const canMove = st === allowedNext;
-          btn.disabled = !canMove;
-          btn.setAttribute('aria-pressed', String(active));
-          btn.classList.toggle('ring-1', active);
-          btn.classList.toggle('ring-nexus-accent', active);
-          btn.classList.toggle('opacity-40', !active && !canMove);
-          btn.classList.toggle('cursor-not-allowed', !canMove);
-          btn.title = active
-            ? `Current status: ${st}`
-            : (canMove ? (inc.status === 'Resolved' ? 'Reopen incident to Open' : `Move to ${st}`) : `Next allowed step: ${allowedNext}`);
-        });
-
-        // Chronological Timeline (Oldest -> Newest)
-        const sortedEvents = [...inc.timeline].sort((a, b) => a.at - b.at);
-        document.getElementById('incTimelineCount').textContent = `${sortedEvents.length} ${sortedEvents.length === 1 ? 'event' : 'events'}`;
-        document.getElementById('incTimelineList').innerHTML = sortedEvents.map((ev, idx) => {
-          const dotCls = ev.type === 'created'
+        // Chronological Timeline (Newest -> Oldest, default top 5)
+        const orderedEvents = [...inc.timeline]
+          .sort((a, b) => a.at - b.at)
+          .map((ev, idx) => ({ ...ev, num: idx + 1 }))
+          .reverse();
+        const visibleEvents = incTimelineExpanded ? orderedEvents : orderedEvents.slice(0, 5);
+        document.getElementById('incTimelineCount').textContent = `${orderedEvents.length} ${orderedEvents.length === 1 ? 'event' : 'events'}`;
+        document.getElementById('incTimelineList').innerHTML = visibleEvents.map((ev) => {
+          const isReopen = /reopened/i.test(ev.label);
+          const isResolved = /→\s*resolved/i.test(ev.label);
+          const dotCls = ev.type === 'created' || isReopen
             ? 'bg-nexus-danger'
-            : (ev.type === 'status' ? 'bg-nexus-accent' : (ev.type === 'edit' ? 'bg-nexus-blue' : 'bg-nexus-amber'));
+            : (isResolved
+              ? 'bg-nexus-accent'
+              : (ev.type === 'status' || ev.type === 'edit' ? 'bg-nexus-blue' : 'bg-nexus-amber'));
           return `
             <li class="p-3 rounded-xl bg-nexus-panel border border-nexus-border">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-col gap-1">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="w-2 h-2 rounded-full shrink-0 ${dotCls}"></span>
-                  <strong class="text-nexus-text text-xs">${idx + 1}. ${escInc(ev.label)}</strong>
+                  <strong class="text-nexus-text text-xs">${ev.num}. ${escInc(ev.label)}</strong>
                 </div>
                 <span class="font-mono text-[10px] text-nexus-muted tabular-nums">${fmtIncDateTime(ev.at)}</span>
               </div>
               <p class="text-[11px] text-nexus-muted mt-1.5 leading-relaxed">${escInc(ev.detail)}</p>
             </li>`;
         }).join('');
+
+        const toggleBtn = document.getElementById('incTimelineToggleBtn');
+        if (toggleBtn) {
+          if (orderedEvents.length > 5) {
+            toggleBtn.classList.remove('hidden');
+            toggleBtn.textContent = incTimelineExpanded
+              ? 'Show latest 5 events'
+              : `Show all ${orderedEvents.length} events`;
+          } else {
+            toggleBtn.classList.add('hidden');
+          }
+        }
       }
 
       function renderIncidents() {
@@ -4018,9 +4057,9 @@
                       </div>
                     </div>
                     <div class="font-semibold text-xs sm:text-sm text-nexus-text mt-2 leading-snug">${escInc(inc.title)}</div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-[10px] text-nexus-muted">
-                      <span class="truncate max-w-[200px]">${escInc(getIncServiceLabel(inc.serviceId))}</span>
-                      <span class="font-mono tabular-nums shrink-0">${fmtIncDateTime(inc.createdAt)}</span>
+                    <div class="flex flex-col gap-1 mt-2 text-[10px] text-nexus-muted">
+                      <span class="leading-snug">${escInc(getIncServiceLabel(inc.serviceId))}</span>
+                      <span class="font-mono tabular-nums text-slate-400">${fmtIncDateTime(inc.createdAt)}</span>
                     </div>
                   </button>`;
               }).join('')
@@ -4124,6 +4163,7 @@
       populateIncServiceSelects();
 
       document.getElementById('incOpenCreateBtn')?.addEventListener('click', () => openIncidentModalFor(null));
+      document.getElementById('incResetDataBtn')?.addEventListener('click', resetIncidentData);
 
       document.getElementById('incDetailEditBtn')?.addEventListener('click', () => {
         const inc = infraIncidents.find((item) => item.id === selectedIncidentId);
@@ -4134,6 +4174,12 @@
         const btn = e.target.closest('button[data-inc-id]');
         if (!btn) return;
         selectedIncidentId = btn.dataset.incId;
+        incTimelineExpanded = false;
+        renderIncidents();
+      });
+
+      document.getElementById('incTimelineToggleBtn')?.addEventListener('click', () => {
+        incTimelineExpanded = !incTimelineExpanded;
         renderIncidents();
       });
 
@@ -4143,7 +4189,7 @@
         if (inc && nextStatus) updateIncidentWorkflowStatus(inc, nextStatus);
       });
 
-      document.getElementById('incWorkflowControls')?.addEventListener('click', (e) => {
+      document.getElementById('incWorkflowStages')?.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-inc-status]');
         if (!btn) return;
         const inc = infraIncidents.find((item) => item.id === selectedIncidentId);
