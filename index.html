@@ -108,6 +108,14 @@
           <span class="nav-icon w-5 text-center text-base">♧</span>
           <span>Teams &amp; Access</span>
         </button>
+        <button data-page="audit" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">⛨</span>
+          <span>Audit Trail</span>
+        </button>
+        <button data-page="notifications" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">◬</span>
+          <span>Notifications</span>
+        </button>
         <button data-page="settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
           <span class="nav-icon w-5 text-center text-base">⚙</span>
           <span>Settings</span>
@@ -160,6 +168,16 @@
             <span class="w-1.5 h-1.5 rounded-full bg-nexus-accent"></span>
             Workspace
           </span>
+          <button
+            id="topbarNotifBtn"
+            type="button"
+            aria-label="Open Notifications"
+            title="Notifications"
+            class="relative w-9 h-9 rounded-xl bg-nexus-panel border border-nexus-border text-nexus-text hover:border-nexus-accent/50 font-semibold text-sm flex items-center justify-center transition"
+          >
+            <span aria-hidden="true">🔔</span>
+            <span id="topbarNotifBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-nexus-danger text-[#080b12] text-[10px] font-extrabold leading-[18px] text-center tabular-nums">0</span>
+          </button>
           <button
             id="helpButton"
             type="button"
@@ -1940,7 +1958,330 @@
               </table>
             </div>
           </div>
+
+          <!-- ============================================================= -->
+          <!-- RBAC SUITE: MEMBER DETAILS · INVITATIONS · PERMISSION MATRIX  -->
+          <!-- ============================================================= -->
+          <div id="rbacSuiteWrap" class="mt-6 space-y-6">
+
+            <!-- 1. Dedicated Member Access Details + 2. Invitation Management -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+              <!-- Member Access Details Panel -->
+              <section id="rbacMemberDetailPanel" class="xl:col-span-7 rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-nexus-border">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <div id="rbacDetailAvatar" class="w-11 h-11 rounded-xl bg-[#18293a] border border-nexus-border text-nexus-accent font-display font-bold text-base flex items-center justify-center shrink-0">M</div>
+                    <div class="min-w-0">
+                      <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">MEMBER ACCESS DETAILS</div>
+                      <div class="flex flex-wrap items-center gap-2 mt-1">
+                        <h2 id="rbacDetailName" class="font-display font-bold text-base text-nexus-text truncate">Select a member</h2>
+                        <span id="rbacDetailRoleBadge"></span>
+                        <span id="rbacDetailStatusBadge"></span>
+                      </div>
+                      <div id="rbacDetailEmail" class="text-xs text-nexus-muted truncate mt-0.5">—</div>
+                    </div>
+                  </div>
+                  <div class="text-[10px] font-mono text-nexus-muted tabular-nums shrink-0" id="rbacDetailMeta">—</div>
+                </div>
+
+                <!-- Role Assignment & Access Status Controls -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 border-b border-nexus-border">
+                  <!-- Role Assignment -->
+                  <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border space-y-2.5">
+                    <label for="rbacAssignRoleSelect" class="block text-[10px] font-bold tracking-wider text-nexus-muted uppercase">Assign / Change Role</label>
+                    <div class="flex gap-2">
+                      <select id="rbacAssignRoleSelect" class="nexus-select flex-1 h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                        <option value="Owner">Owner</option>
+                        <option value="Admin">Admin</option>
+                        <option value="Manager">Manager</option>
+                        <option value="Analyst">Analyst</option>
+                        <option value="Viewer">Viewer</option>
+                      </select>
+                      <button id="rbacApplyRoleBtn" type="button" class="h-9 px-3.5 rounded-lg bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition shrink-0">Save Role</button>
+                    </div>
+                    <p id="rbacRoleDesc" class="text-[11px] text-nexus-muted leading-snug">—</p>
+                  </div>
+
+                  <!-- Access Status Management -->
+                  <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border flex flex-col justify-between gap-2.5">
+                    <div class="text-[10px] font-bold tracking-wider text-nexus-muted uppercase">Access Status Controls</div>
+                    <div id="rbacStatusActions" class="flex flex-wrap items-center gap-2">
+                      <button type="button" data-rbac-set-status="Active" class="h-8 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-nexus-accent text-[11px] font-semibold transition">Set Active</button>
+                      <button type="button" data-rbac-set-status="Suspended" class="h-8 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-nexus-danger text-[11px] font-semibold transition">Suspend</button>
+                      <button type="button" data-rbac-set-status="Pending" class="h-8 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-nexus-amber text-[11px] font-semibold transition">Set Pending</button>
+                    </div>
+                    <div class="pt-2 border-t border-nexus-border/60 flex items-center justify-between gap-2">
+                      <span class="text-[10px] text-nexus-muted">Revoke workspace access</span>
+                      <button id="rbacRemoveMemberBtn" type="button" class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-rose-500/15 border border-nexus-border hover:border-rose-500/35 text-nexus-muted hover:text-nexus-danger text-[10px] font-semibold transition">Remove Member</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Module-Wise Effective Permissions -->
+                <div class="pt-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span class="text-[10px] font-bold tracking-[1.6px] text-nexus-muted uppercase">EFFECTIVE MODULE PERMISSIONS (8 MODULES)</span>
+                    <span id="rbacMemberPermSummary" class="text-[10px] font-mono text-nexus-accent tabular-nums">—</span>
+                  </div>
+                  <div id="rbacMemberModulesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                </div>
+              </section>
+
+              <!-- Invitation Management Card -->
+              <section id="rbacInviteSection" class="xl:col-span-5 rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-nexus-border">
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">INVITATION LIFECYCLE</span>
+                        <span class="px-2 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-[10px] font-semibold text-nexus-muted">Simulated · Phase 6 Ready</span>
+                      </div>
+                      <h2 class="font-display font-bold text-base text-nexus-text mt-1">Invitation Management</h2>
+                      <p class="text-[11px] text-nexus-muted mt-0.5">Manage pending invites, copy links, resend, simulate acceptance, or revoke.</p>
+                    </div>
+                    <span id="rbacPendingBadge" class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-nexus-amber text-[11px] font-semibold tabular-nums">0 pending</span>
+                  </div>
+
+                  <!-- Pending Invites List -->
+                  <div class="pt-4">
+                    <div class="text-[10px] font-bold tracking-[1.4px] text-nexus-muted uppercase mb-2.5">PENDING INVITATIONS</div>
+                    <div id="rbacInviteList" class="space-y-2.5"></div>
+                  </div>
+                </div>
+
+                <!-- Recent Invitation Events -->
+                <div class="pt-3.5 border-t border-nexus-border/70">
+                  <div class="text-[10px] font-bold tracking-[1.4px] text-nexus-muted uppercase mb-2">RECENT INVITATION ACTIVITY</div>
+                  <div id="rbacInviteLog" class="space-y-1.5 text-[11px] text-nexus-muted"></div>
+                </div>
+              </section>
+            </div>
+
+            <!-- 3. Role Permission Matrix (5 Roles × 8 Granular Modules) -->
+            <section id="rbacMatrixSection" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 shadow-lg">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-nexus-border">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">RBAC GOVERNANCE</span>
+                    <button
+                      id="rbacResetMatrixBtn"
+                      type="button"
+                      class="px-2 py-0.5 rounded-full bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border hover:border-nexus-accent/50 text-[10px] font-semibold text-nexus-muted hover:text-nexus-accent transition"
+                    >
+                      ↺ Reset Matrix
+                    </button>
+                  </div>
+                  <h2 class="font-display font-bold text-base text-nexus-text mt-1">Role Permission Matrix &amp; Granular Module Access</h2>
+                  <p class="text-xs text-nexus-muted mt-0.5">Tap any permission cell to cycle Full / View / None across all 8 platform modules. Owner remains Full.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[10px]">
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-nexus-accent font-semibold">Full</span>
+                  <span class="px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-nexus-blue font-semibold">View</span>
+                  <span class="px-2 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-nexus-muted font-semibold">None</span>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto mt-4">
+                <table class="w-full min-w-[700px] text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="bg-white/[0.02] border-b border-nexus-border text-[10px] font-bold uppercase tracking-wider text-nexus-muted">
+                      <th class="px-4 py-3">Platform Module</th>
+                      <th class="px-3 py-3 text-center">Owner</th>
+                      <th class="px-3 py-3 text-center">Admin</th>
+                      <th class="px-3 py-3 text-center">Manager</th>
+                      <th class="px-3 py-3 text-center">Analyst</th>
+                      <th class="px-3 py-3 text-center">Viewer</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rbacMatrixBody" class="divide-y divide-nexus-border/60"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+                
         </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 7B: AUDIT TRAIL (CENTRAL ACTIVITY & CHANGE LOG)            -->
+        <!-- =============================================================== -->
+        <section class="page-view" id="page-audit">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">COMPLIANCE &amp; GOVERNANCE</div>
+                <span class="px-2 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-[10px] font-semibold text-nexus-muted">Simulated · LocalStorage</span>
+                <button
+                  id="auditResetDataBtn"
+                  type="button"
+                  class="px-2 py-0.5 rounded-full bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border hover:border-nexus-accent/50 text-[10px] font-semibold text-nexus-muted hover:text-nexus-accent transition"
+                >
+                  ↺ Reset Audit Data
+                </button>
+              </div>
+              <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-nexus-text mt-1.5">Audit Trail</h1>
+              <p class="text-nexus-muted text-sm mt-1.5 max-w-2xl">
+                Central chronological log of administrative actions, actor identity, and before/after change history across all workspaces.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button id="exportAuditCSV" type="button" class="h-10 px-3.5 rounded-xl bg-nexus-accent/10 hover:bg-nexus-accent/20 border border-nexus-accent/35 text-nexus-accent font-semibold text-xs transition">
+                Export CSV
+              </button>
+              <button id="exportAuditJSON" type="button" class="h-10 px-3.5 rounded-xl bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-xs transition">
+                Export JSON
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Audit KPIs -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Total Audit Events</div>
+              <div id="auditTotalCount" class="font-display font-bold text-2xl sm:text-3xl text-nexus-text tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Persisted central records</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Events Today</div>
+              <div id="auditTodayCount" class="font-display font-bold text-2xl sm:text-3xl text-nexus-accent tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Recorded in last 24h</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Security &amp; Access</div>
+              <div id="auditSecurityCount" class="font-display font-bold text-2xl sm:text-3xl text-nexus-amber tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Roles, RBAC, Keys &amp; Policy</div>
+            </article>
+            <article class="rounded-2xl bg-nexus-panel border border-nexus-border p-5">
+              <div class="text-xs text-nexus-muted">Unique Actors</div>
+              <div id="auditActorsCount" class="font-display font-bold text-2xl sm:text-3xl text-nexus-blue tabular-nums mt-2">0</div>
+              <div class="text-[11px] text-nexus-muted mt-1.5">Identified workspace users</div>
+            </article>
+          </div>
+
+          <!-- Audit Trail Table & Filters -->
+          <div class="rounded-2xl bg-nexus-panel border border-nexus-border shadow-lg overflow-hidden">
+            <!-- Filter Toolbar -->
+            <div class="p-4 sm:p-5 border-b border-nexus-border space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label for="auditSearchInput" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Search Audit Trail</label>
+                  <input id="auditSearchInput" type="search" placeholder="Search ID, actor, action, resource or diff..." autocomplete="off" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent" />
+                </div>
+                <div>
+                  <label for="auditActionFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Action Type</label>
+                  <select id="auditActionFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All Action Types</option>
+                    <option value="Create">Create</option>
+                    <option value="Update">Update</option>
+                    <option value="Delete">Delete</option>
+                    <option value="Switch">Switch</option>
+                    <option value="Role Change">Role Change</option>
+                    <option value="Permission Change">Permission Change</option>
+                    <option value="Invite">Invite</option>
+                    <option value="Status Change">Status Change</option>
+                    <option value="Security Policy">Security Policy</option>
+                    <option value="Rotate">Rotate</option>
+                    <option value="Revoke">Revoke</option>
+                    <option value="Reset">Reset</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="auditResourceFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Resource</label>
+                  <select id="auditResourceFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All Resources</option>
+                    <option value="Workspace">Workspace</option>
+                    <option value="Member">Member</option>
+                    <option value="Invitation">Invitation</option>
+                    <option value="Permissions">Permissions</option>
+                    <option value="General Settings">General Settings</option>
+                    <option value="Account">Account</option>
+                    <option value="User Profile">User Profile</option>
+                    <option value="Appearance">Appearance</option>
+                    <option value="Notification Settings">Notification Settings</option>
+                    <option value="Security">Security</option>
+                    <option value="Security Session">Security Session</option>
+                    <option value="API Key">API Key</option>
+                    <option value="Incident">Incident</option>
+                    <option value="Infrastructure">Infrastructure</option>
+                    <option value="AI Model">AI Model</option>
+                    <option value="AI Provider">AI Provider</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="auditActorFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">User / Actor</label>
+                  <select id="auditActorFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All Users</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                <div>
+                  <label for="auditWorkspaceFilter" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Workspace</label>
+                  <select id="auditWorkspaceFilter" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All Workspaces</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="auditDateFrom" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">From Date &amp; Time</label>
+                  <input id="auditDateFrom" type="datetime-local" class="w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                </div>
+                <div>
+                  <label for="auditDateTo" class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">To Date &amp; Time</label>
+                  <input id="auditDateTo" type="datetime-local" class="w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                </div>
+                <div>
+                  <button id="auditResetFiltersBtn" type="button" disabled class="w-full h-10 px-4 rounded-xl bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-xs disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    Reset Filters
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Meta Bar -->
+            <div class="px-4 sm:px-5 py-3 border-b border-nexus-border flex flex-wrap items-center justify-between gap-2 text-xs text-nexus-muted">
+              <span id="auditRecordCount" class="font-semibold text-nexus-text">0 records</span>
+              <span>Click any row to inspect actor metadata &amp; Before / After diff</span>
+            </div>
+
+            <!-- Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[920px] text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-white/[0.02] border-b border-nexus-border text-[10px] font-bold uppercase tracking-wider text-nexus-muted">
+                    <th class="audit-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-audit-sort="timestamp" tabindex="0" aria-sort="descending">Timestamp <span class="audit-sort-indicator ml-1">↓</span></th>
+                    <th class="audit-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-audit-sort="actor" tabindex="0" aria-sort="none">Actor &amp; Role <span class="audit-sort-indicator ml-1">↕</span></th>
+                    <th class="audit-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-audit-sort="actionType" tabindex="0" aria-sort="none">Action Type <span class="audit-sort-indicator ml-1">↕</span></th>
+                    <th class="audit-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-audit-sort="resource" tabindex="0" aria-sort="none">Resource <span class="audit-sort-indicator ml-1">↕</span></th>
+                    <th class="audit-sortable px-4 py-3.5 cursor-pointer hover:text-nexus-accent select-none" data-audit-sort="workspace" tabindex="0" aria-sort="none">Workspace <span class="audit-sort-indicator ml-1">↕</span></th>
+                    <th class="px-4 py-3.5">Change Summary</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody" class="divide-y divide-nexus-border/60"></tbody>
+              </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="px-4 sm:px-5 py-3.5 border-t border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-nexus-muted">
+              <span id="auditPaginationInfo">Showing 0–0 of 0 records</span>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2">
+                  <label for="auditPageSizeSelect">Rows</label>
+                  <select id="auditPageSizeSelect" class="nexus-select h-9 px-2.5 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                    <option value="5">5</option>
+                    <option value="10" selected>10</option>
+                    <option value="20">20</option>
+                  </select>
+                </div>
+                <button id="auditPrevPageBtn" type="button" class="h-9 px-3 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text font-semibold hover:border-nexus-accent/50 disabled:opacity-40 disabled:cursor-not-allowed transition">Previous</button>
+                <span id="auditCurrentPageInfo" class="tabular-nums px-1">Page 1 of 1</span>
+                <button id="auditNextPageBtn" type="button" class="h-9 px-3 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text font-semibold hover:border-nexus-accent/50 disabled:opacity-40 disabled:cursor-not-allowed transition">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 7C: NOTIFICATIONS CENTER (RENDERED BY notifications.js) -->
+        <section class="page-view" id="page-notifications"></section>
 
         <!-- =============================================================== -->
         <!-- PAGE 8: SETTINGS (NEWLY COMPLETED)                              -->
@@ -2062,36 +2403,36 @@
               <div class="divide-y divide-nexus-border/60">
                 <div class="py-3.5 flex items-center justify-between gap-4">
                   <div>
-                    <div class="text-sm font-semibold text-nexus-text">Incident Alerts</div>
-                    <div class="text-xs text-nexus-muted">Notify admins immediately when any cluster status becomes degraded.</div>
+                    <label id="notifIncidentLabel" for="toggleIncidentAlerts" class="block text-sm font-semibold text-nexus-text cursor-pointer">Incident Alerts</label>
+                    <p id="notifIncidentDesc" class="text-xs text-nexus-muted">Notify admins immediately when any cluster status becomes degraded.</p>
                   </div>
-                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input type="checkbox" class="toggle-checkbox sr-only" checked />
-                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5">
+                  <label for="toggleIncidentAlerts" class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input id="toggleIncidentAlerts" type="checkbox" role="switch" aria-labelledby="notifIncidentLabel" aria-describedby="notifIncidentDesc" class="toggle-checkbox sr-only" checked />
+                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
                       <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
                     </span>
                   </label>
                 </div>
                 <div class="py-3.5 flex items-center justify-between gap-4">
                   <div>
-                    <div class="text-sm font-semibold text-nexus-text">Weekly Intelligence Digest</div>
-                    <div class="text-xs text-nexus-muted">Send weekly platform throughput and SLO summaries every Monday.</div>
+                    <label id="notifDigestLabel" for="toggleWeeklyDigest" class="block text-sm font-semibold text-nexus-text cursor-pointer">Weekly Intelligence Digest</label>
+                    <p id="notifDigestDesc" class="text-xs text-nexus-muted">Send weekly platform throughput and SLO summaries every Monday.</p>
                   </div>
-                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input type="checkbox" class="toggle-checkbox sr-only" checked />
-                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5">
+                  <label for="toggleWeeklyDigest" class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input id="toggleWeeklyDigest" type="checkbox" role="switch" aria-labelledby="notifDigestLabel" aria-describedby="notifDigestDesc" class="toggle-checkbox sr-only" checked />
+                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
                       <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
                     </span>
                   </label>
                 </div>
                 <div class="py-3.5 flex items-center justify-between gap-4">
                   <div>
-                    <div class="text-sm font-semibold text-nexus-text">Model Health Warnings</div>
-                    <div class="text-xs text-nexus-muted">Trigger alerts when AI model latency exceeds 250 ms or error rate rises.</div>
+                    <label id="notifModelLabel" for="toggleModelWarnings" class="block text-sm font-semibold text-nexus-text cursor-pointer">Model Health Warnings</label>
+                    <p id="notifModelDesc" class="text-xs text-nexus-muted">Trigger alerts when AI model latency exceeds 250 ms or error rate rises.</p>
                   </div>
-                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input type="checkbox" class="toggle-checkbox sr-only" />
-                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5">
+                  <label for="toggleModelWarnings" class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input id="toggleModelWarnings" type="checkbox" role="switch" aria-labelledby="notifModelLabel" aria-describedby="notifModelDesc" class="toggle-checkbox sr-only" />
+                    <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
                       <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
                     </span>
                   </label>
@@ -2116,6 +2457,421 @@
                 Save Changes
               </button>
             </div>
+
+            <!-- ============================================================= -->
+            <!-- EXTENDED SETTINGS SUITE (6 DEDICATED CONFIGURATION MODULES)   -->
+            <!-- ============================================================= -->
+            <div id="cfgSettingsSuite" class="pt-6 mt-2 border-t border-nexus-border space-y-5">
+              <!-- Quick Jump Bar -->
+              <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div>
+                  <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">PLATFORM PREFERENCES</span>
+                  <h2 class="font-display font-bold text-base text-nexus-text mt-0.5">General, Account, Profile, Appearance, Security &amp; API</h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5" aria-label="Jump to settings section">
+                  <button type="button" data-cfg-scroll="cfgGeneralSection" class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-nexus-raised border border-nexus-border text-[11px] font-semibold text-nexus-muted hover:text-nexus-accent transition">General</button>
+                  <button type="button" data-cfg-scroll="cfgAccountSection" class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-nexus-raised border border-nexus-border text-[11px] font-semibold text-nexus-muted hover:text-nexus-accent transition">Account</button>
+                  <button type="button" data-cfg-scroll="cfgProfileSection" class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-nexus-raised border border-nexus-border text-[11px] font-semibold text-nexus-muted hover:text-nexus-accent transition">Profile</button>
+                  <button type="button" data-cfg-scroll="cfgAppearanceSection" class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-nexus-raised border border-nexus-border text-[11px] font-semibold text-nexus-muted hover:text-nexus-accent transition">Appearance</button>
+                  <button type="button" data-cfg-scroll="cfgSecuritySection" class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-nexus-raised border border-nexus-border text-[11px] font-semibold text-nexus-muted hover:text-nexus-accent transition">Security</button>
+                  <button type="button" data-cfg-scroll="cfgApiConfigSection" class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-nexus-raised border border-nexus-border text-[11px] font-semibold text-nexus-muted hover:text-nexus-accent transition">API Keys</button>
+                </div>
+              </div>
+
+              <!-- 1. GENERAL SETTINGS -->
+              <section id="cfgGeneralSection" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6 shadow-lg">
+                <div class="pb-4 mb-4 border-b border-nexus-border">
+                  <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">GENERAL SETTINGS</span>
+                  <h3 class="font-display font-bold text-base text-nexus-text mt-1">General Preferences</h3>
+                  <p class="text-xs text-nexus-muted mt-0.5">Configure default landing view, timezone, locale, date format, and telemetry polling.</p>
+                </div>
+                <form id="cfgGeneralForm" class="space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="cfgTimezone" class="block text-xs text-nexus-muted mb-1.5">Timezone</label>
+                      <select id="cfgTimezone" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                        <option value="Asia/Kolkata">Asia / Kolkata (IST · UTC+5:30)</option>
+                        <option value="UTC">UTC (Coordinated Universal Time)</option>
+                        <option value="America/New_York">America / New York (EST · UTC-5)</option>
+                        <option value="Europe/Berlin">Europe / Berlin (CET · UTC+1)</option>
+                        <option value="Asia/Singapore">Asia / Singapore (SGT · UTC+8)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="cfgLocale" class="block text-xs text-nexus-muted mb-1.5">Interface Locale</label>
+                      <select id="cfgLocale" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                        <option value="en-US">English (United States)</option>
+                        <option value="en-GB">English (United Kingdom)</option>
+                        <option value="en-IN">English (India)</option>
+                        <option value="de-DE">German (Europe)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="cfgDateFormat" class="block text-xs text-nexus-muted mb-1.5">Date &amp; Time Format</label>
+                      <select id="cfgDateFormat" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                        <option value="mdy-12">Dec 6, 2026 · 12-hour</option>
+                        <option value="dmy-24">06/12/2026 · 24-hour</option>
+                        <option value="iso-24">2026-12-06 · ISO 8601</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="cfgDefaultPage" class="block text-xs text-nexus-muted mb-1.5">Default Landing Page</label>
+                      <select id="cfgDefaultPage" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                        <option value="overview">Overview (Command Center)</option>
+                        <option value="analytics">Analytics &amp; Insights</option>
+                        <option value="data">Data Explorer</option>
+                        <option value="infrastructure">Infrastructure</option>
+                        <option value="ai">AI Intelligence</option>
+                        <option value="logs">API &amp; Event Logs</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="pt-2 border-t border-nexus-border/60 flex items-center justify-between gap-4">
+                    <div>
+                      <label id="cfgAutoSyncLabel" for="cfgAutoSyncToggle" class="block text-sm font-semibold text-nexus-text cursor-pointer">Live Telemetry Sync</label>
+                      <p id="cfgAutoSyncDesc" class="text-xs text-nexus-muted">Keep overview metrics and operational banners synchronized automatically.</p>
+                    </div>
+                    <label for="cfgAutoSyncToggle" class="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input id="cfgAutoSyncToggle" type="checkbox" role="switch" aria-labelledby="cfgAutoSyncLabel" aria-describedby="cfgAutoSyncDesc" class="toggle-checkbox sr-only" checked />
+                      <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
+                        <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="flex justify-end pt-1">
+                    <button type="submit" class="h-10 px-5 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition">Save General Settings</button>
+                  </div>
+                </form>
+              </section>
+
+              <!-- 2. ACCOUNT SETTINGS -->
+              <section id="cfgAccountSection" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6 shadow-lg">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-nexus-border">
+                  <div>
+                    <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">ACCOUNT SETTINGS</span>
+                    <h3 class="font-display font-bold text-base text-nexus-text mt-1">Account Overview &amp; Preferences</h3>
+                    <p class="text-xs text-nexus-muted mt-0.5">Manage account-level details, recovery contacts, and administrative communications.</p>
+                  </div>
+                  <span id="cfgAccountStatusBadge"></span>
+                </div>
+
+                <!-- Account Summary Strip -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                  <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Account ID</span>
+                    <strong id="cfgAccountId" class="block font-mono text-xs text-nexus-accent mt-1">acc_nxc_8841f</strong>
+                  </div>
+                  <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Plan Tier</span>
+                    <strong id="cfgAccountPlan" class="block text-xs font-bold text-nexus-text mt-1">Enterprise Intelligence</strong>
+                  </div>
+                  <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+                    <span class="block text-[10px] text-nexus-muted uppercase">Account Created</span>
+                    <strong class="block font-mono text-xs text-nexus-text mt-1">Aug 14, 2026</strong>
+                  </div>
+                </div>
+
+                <form id="cfgAccountForm" class="space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="cfgRecoveryEmail" class="block text-xs text-nexus-muted mb-1.5">Recovery Email</label>
+                      <input id="cfgRecoveryEmail" type="email" required value="security@northstarlabs.io" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                    </div>
+                    <div>
+                      <label for="cfgAccountOrgType" class="block text-xs text-nexus-muted mb-1.5">Organization Category</label>
+                      <select id="cfgAccountOrgType" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                        <option value="Technology & SaaS">Technology &amp; SaaS</option>
+                        <option value="AI Research">AI Research</option>
+                        <option value="FinTech & Enterprise">FinTech &amp; Enterprise</option>
+                        <option value="Digital Agency">Digital Agency</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="divide-y divide-nexus-border/60 border-t border-nexus-border/60">
+                    <div class="py-3 flex items-center justify-between gap-4">
+                      <div>
+                        <label id="cfgLoginAlertLabel" for="cfgLoginAlertToggle" class="block text-sm font-semibold text-nexus-text cursor-pointer">New Device Login Alerts</label>
+                        <p id="cfgLoginAlertDesc" class="text-xs text-nexus-muted">Send an email notification when a new browser or device signs in.</p>
+                      </div>
+                      <label for="cfgLoginAlertToggle" class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input id="cfgLoginAlertToggle" type="checkbox" role="switch" aria-labelledby="cfgLoginAlertLabel" aria-describedby="cfgLoginAlertDesc" class="toggle-checkbox sr-only" checked />
+                        <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
+                          <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                        </span>
+                      </label>
+                    </div>
+                    <div class="py-3 flex items-center justify-between gap-4">
+                      <div>
+                        <label id="cfgMaintNoticeLabel" for="cfgMaintNoticeToggle" class="block text-sm font-semibold text-nexus-text cursor-pointer">Maintenance &amp; Release Notices</label>
+                        <p id="cfgMaintNoticeDesc" class="text-xs text-nexus-muted">Receive advance schedules for platform maintenance windows and updates.</p>
+                      </div>
+                      <label for="cfgMaintNoticeToggle" class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input id="cfgMaintNoticeToggle" type="checkbox" role="switch" aria-labelledby="cfgMaintNoticeLabel" aria-describedby="cfgMaintNoticeDesc" class="toggle-checkbox sr-only" checked />
+                        <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
+                          <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                    <button id="cfgToggleAccountStatusBtn" type="button" class="h-9 px-3.5 rounded-xl bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-amber font-semibold text-xs transition">Pause Account</button>
+                    <button type="submit" class="h-10 px-5 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition">Save Account Settings</button>
+                  </div>
+                </form>
+              </section>
+
+              <!-- 3. USER PROFILE SETTINGS -->
+              <section id="cfgProfileSection" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6 shadow-lg">
+                <div class="pb-4 mb-4 border-b border-nexus-border">
+                  <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">PROFILE SETTINGS</span>
+                  <h3 class="font-display font-bold text-base text-nexus-text mt-1">User Profile</h3>
+                  <p class="text-xs text-nexus-muted mt-0.5">Edit your personal identity, display handle, role title, and avatar badge.</p>
+                </div>
+
+                <!-- Live Profile Preview -->
+                <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border flex items-center gap-3.5 mb-4">
+                  <div id="cfgProfilePreviewAvatar" class="w-12 h-12 rounded-full bg-[#28334a] border border-nexus-border text-[#c5d2ff] font-display font-bold text-base flex items-center justify-center shrink-0">MA</div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <strong id="cfgProfilePreviewName" class="text-sm font-bold text-nexus-text truncate">Mohd Arif</strong>
+                      <span id="cfgProfilePreviewHandle" class="font-mono text-[11px] text-nexus-accent">@arif_core</span>
+                    </div>
+                    <div id="cfgProfilePreviewMeta" class="text-xs text-nexus-muted truncate mt-0.5">Platform Administrator · arif@northstarlabs.io</div>
+                  </div>
+                </div>
+
+                <form id="cfgProfileForm" class="space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="cfgProfileName" class="block text-xs text-nexus-muted mb-1.5">Full Name</label>
+                      <input id="cfgProfileName" type="text" required value="Mohd Arif" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                    </div>
+                    <div>
+                      <label for="cfgProfileHandle" class="block text-xs text-nexus-muted mb-1.5">Display Handle</label>
+                      <input id="cfgProfileHandle" type="text" required value="@arif_core" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                    </div>
+                    <div>
+                      <label for="cfgProfileEmail" class="block text-xs text-nexus-muted mb-1.5">Primary Email</label>
+                      <input id="cfgProfileEmail" type="email" required value="arif@northstarlabs.io" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                    </div>
+                    <div>
+                      <label for="cfgProfileTitle" class="block text-xs text-nexus-muted mb-1.5">Job Title / Role</label>
+                      <input id="cfgProfileTitle" type="text" required value="Platform Administrator" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label for="cfgProfileBio" class="block text-xs text-nexus-muted mb-1.5">Bio</label>
+                      <textarea id="cfgProfileBio" rows="2" placeholder="Brief summary of your responsibilities..." class="w-full p-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent resize-y">Managing multi-workspace telemetry, AI infrastructure, and enterprise access controls.</textarea>
+                    </div>
+                  </div>
+                  <div class="flex justify-end pt-1">
+                    <button type="submit" class="h-10 px-5 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition">Save Profile</button>
+                  </div>
+                </form>
+              </section>
+
+              <!-- 4. APPEARANCE SETTINGS -->
+              <section id="cfgAppearanceSection" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6 shadow-lg">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-nexus-border">
+                  <div>
+                    <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">APPEARANCE SETTINGS</span>
+                    <h3 class="font-display font-bold text-base text-nexus-text mt-1">Theme &amp; Interface Appearance</h3>
+                    <p class="text-xs text-nexus-muted mt-0.5">Customize surface theme, accent color, layout density, and motion preferences live.</p>
+                  </div>
+                  <button id="cfgResetAppearanceBtn" type="button" class="px-2.5 py-1 rounded-full bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-[10px] font-semibold text-nexus-muted hover:text-nexus-accent transition">↺ Reset Defaults</button>
+                </div>
+
+                <div class="space-y-5">
+                  <!-- Theme Picker -->
+                  <div>
+                    <div class="text-xs font-semibold text-nexus-text mb-2">Color Theme</div>
+                    <div id="cfgThemeBtns" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <button type="button" data-cfg-theme="obsidian" aria-pressed="true" class="p-3 rounded-xl border text-left transition bg-nexus-accent/10 border-nexus-accent/50">
+                        <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-[#080b12] border border-slate-500"></span><strong class="text-xs text-nexus-text">Obsidian Dark</strong></div>
+                        <span class="block text-[10px] text-nexus-muted mt-1">Default high-contrast dark UI</span>
+                      </button>
+                      <button type="button" data-cfg-theme="midnight" aria-pressed="false" class="p-3 rounded-xl border text-left transition bg-nexus-raised border-nexus-border">
+                        <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-[#0e1630] border border-indigo-400"></span><strong class="text-xs text-nexus-text">Midnight Navy</strong></div>
+                        <span class="block text-[10px] text-nexus-muted mt-1">Deep indigo executive surfaces</span>
+                      </button>
+                      <button type="button" data-cfg-theme="light" aria-pressed="false" class="p-3 rounded-xl border text-left transition bg-nexus-raised border-nexus-border">
+                        <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-[#f3f6fb] border border-slate-400"></span><strong class="text-xs text-nexus-text">Daylight Light</strong></div>
+                        <span class="block text-[10px] text-nexus-muted mt-1">Crisp bright daylight workspace</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Accent Color & Layout Density -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <div class="text-xs font-semibold text-nexus-text mb-2">Accent Color</div>
+                      <div id="cfgAccentBtns" class="flex flex-wrap gap-2">
+                        <button type="button" data-cfg-accent="mint" aria-pressed="true" class="h-8 px-3 rounded-lg border border-nexus-accent bg-nexus-accent/15 text-xs font-semibold text-nexus-text inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#53e5c2]"></span>Mint</button>
+                        <button type="button" data-cfg-accent="blue" aria-pressed="false" class="h-8 px-3 rounded-lg border border-nexus-border bg-nexus-raised text-xs font-semibold text-nexus-muted inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#7c9cff]"></span>Blue</button>
+                        <button type="button" data-cfg-accent="purple" aria-pressed="false" class="h-8 px-3 rounded-lg border border-nexus-border bg-nexus-raised text-xs font-semibold text-nexus-muted inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#b49aff]"></span>Purple</button>
+                        <button type="button" data-cfg-accent="amber" aria-pressed="false" class="h-8 px-3 rounded-lg border border-nexus-border bg-nexus-raised text-xs font-semibold text-nexus-muted inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#e7b86c]"></span>Amber</button>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="text-xs font-semibold text-nexus-text mb-2">Interface Density</div>
+                      <div id="cfgDensityBtns" class="grid grid-cols-2 gap-2">
+                        <button type="button" data-cfg-density="comfortable" aria-pressed="true" class="h-8 px-3 rounded-lg border border-nexus-accent bg-nexus-accent/15 text-xs font-semibold text-nexus-accent transition">Comfortable</button>
+                        <button type="button" data-cfg-density="compact" aria-pressed="false" class="h-8 px-3 rounded-lg border border-nexus-border bg-nexus-raised text-xs font-semibold text-nexus-muted transition">Compact</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Reduced Motion Toggle -->
+                  <div class="pt-3 border-t border-nexus-border/60 flex items-center justify-between gap-4">
+                    <div>
+                      <label id="cfgMotionLabel" for="cfgReduceMotionToggle" class="block text-sm font-semibold text-nexus-text cursor-pointer">Reduce Motion &amp; Transitions</label>
+                      <p id="cfgMotionDesc" class="text-xs text-nexus-muted">Minimize page fade animations and bar transitions for faster visual scanning.</p>
+                    </div>
+                    <label for="cfgReduceMotionToggle" class="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input id="cfgReduceMotionToggle" type="checkbox" role="switch" aria-labelledby="cfgMotionLabel" aria-describedby="cfgMotionDesc" class="toggle-checkbox sr-only" />
+                      <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
+                        <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 5. SECURITY CONFIGURATION -->
+              <section id="cfgSecuritySection" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6 shadow-lg">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-nexus-border">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">SECURITY CONFIGURATION</span>
+                      <span class="px-2 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-[10px] font-semibold text-nexus-muted">Simulated · Phase 6 Enforcement</span>
+                    </div>
+                    <h3 class="font-display font-bold text-base text-nexus-text mt-1">Authentication, Sessions &amp; Access Policy</h3>
+                    <p class="text-xs text-nexus-muted mt-0.5">Configure 2FA policy, session timeouts, IP allowlists, and active device sessions.</p>
+                  </div>
+                  <span id="cfg2faStatusBadge"></span>
+                </div>
+
+                <form id="cfgSecurityForm" class="space-y-4">
+                  <div class="divide-y divide-nexus-border/60">
+                    <div class="pb-3.5 flex items-center justify-between gap-4">
+                      <div>
+                        <label id="cfg2faLabel" for="cfg2faToggle" class="block text-sm font-semibold text-nexus-text cursor-pointer">Two-Factor Authentication (2FA)</label>
+                        <p id="cfg2faDesc" class="text-xs text-nexus-muted">Require TOTP authenticator code or security key during workspace sign-in.</p>
+                      </div>
+                      <label for="cfg2faToggle" class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input id="cfg2faToggle" type="checkbox" role="switch" aria-labelledby="cfg2faLabel" aria-describedby="cfg2faDesc" class="toggle-checkbox sr-only" checked />
+                        <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
+                          <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                        </span>
+                      </label>
+                    </div>
+                    <div class="py-3.5 flex items-center justify-between gap-4">
+                      <div>
+                        <label id="cfgSsoLabel" for="cfgSsoToggle" class="block text-sm font-semibold text-nexus-text cursor-pointer">Enforce Enterprise SSO (SAML 2.0)</label>
+                        <p id="cfgSsoDesc" class="text-xs text-nexus-muted">Restrict sign-in to configured identity provider (backend enforcement in Phase 6).</p>
+                      </div>
+                      <label for="cfgSsoToggle" class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input id="cfgSsoToggle" type="checkbox" role="switch" aria-labelledby="cfgSsoLabel" aria-describedby="cfgSsoDesc" class="toggle-checkbox sr-only" />
+                        <span class="toggle-label w-11 h-6 bg-[#273142] rounded-full transition-colors flex items-center px-0.5" aria-hidden="true">
+                          <span class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div>
+                      <label for="cfgSessionTimeout" class="block text-xs text-nexus-muted mb-1.5">Idle Session Timeout</label>
+                      <select id="cfgSessionTimeout" class="nexus-select w-full h-10 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                        <option value="15m">15 Minutes</option>
+                        <option value="30m" selected>30 Minutes</option>
+                        <option value="1h">1 Hour</option>
+                        <option value="8h">8 Hours</option>
+                        <option value="24h">24 Hours</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="cfgIpAllowlist" class="block text-xs text-nexus-muted mb-1.5">IP Allowlist (CIDR, comma-separated)</label>
+                      <input id="cfgIpAllowlist" type="text" placeholder="e.g., 10.0.0.0/8, 192.168.1.0/24" value="10.0.0.0/8, 172.16.0.0/12" class="w-full h-10 px-3.5 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text font-mono text-xs focus:outline-none focus:border-nexus-accent" />
+                    </div>
+                  </div>
+
+                  <div class="flex justify-end">
+                    <button type="submit" class="h-10 px-5 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition">Save Security Policy</button>
+                  </div>
+                </form>
+
+                <!-- Active Sessions List -->
+                <div class="mt-5 pt-4 border-t border-nexus-border">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <div class="text-[10px] font-bold tracking-[1.6px] text-nexus-muted uppercase">ACTIVE SESSIONS</div>
+                      <p class="text-[11px] text-nexus-muted mt-0.5">Devices currently signed into your account.</p>
+                    </div>
+                    <button id="cfgRevokeAllSessionsBtn" type="button" class="h-8 px-3 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-nexus-danger font-semibold text-[11px] transition">Revoke Other Sessions</button>
+                  </div>
+                  <div id="cfgSessionsList" class="space-y-2.5"></div>
+                </div>
+              </section>
+
+              <!-- 6. API CONFIGURATION (FULL KEY MANAGEMENT) -->
+              <section id="cfgApiConfigSection" class="rounded-2xl bg-nexus-panel border border-nexus-border p-5 sm:p-6 shadow-lg">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-nexus-border">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">API CONFIGURATION</span>
+                      <span class="px-2 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-[10px] font-semibold text-nexus-muted">Simulated · Phase 6 Key Gen</span>
+                    </div>
+                    <h3 class="font-display font-bold text-base text-nexus-text mt-1">API Key Registry &amp; Scope Controls</h3>
+                    <p class="text-xs text-nexus-muted mt-0.5">Create, inspect, scope, rotate, and revoke API keys across workspace environments.</p>
+                  </div>
+                  <div class="flex items-center gap-2 text-[11px] font-mono">
+                    <span id="cfgApiKeysSummary" class="px-2.5 py-1 rounded-full bg-nexus-raised border border-nexus-border text-nexus-accent tabular-nums">0 active</span>
+                  </div>
+                </div>
+
+                <!-- Create New API Key Form -->
+                <form id="cfgCreateApiKeyForm" class="p-4 rounded-xl bg-nexus-raised/70 border border-nexus-border mb-4 space-y-3.5">
+                  <div class="text-[10px] font-bold tracking-[1.5px] text-nexus-muted uppercase">CREATE NEW API KEY</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                      <label for="cfgNewKeyName" class="block text-[11px] text-nexus-muted mb-1">Key Label</label>
+                      <input id="cfgNewKeyName" type="text" required placeholder="e.g., Production Telemetry Worker" class="w-full h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent" />
+                    </div>
+                    <div>
+                      <label for="cfgNewKeyEnv" class="block text-[11px] text-nexus-muted mb-1">Environment</label>
+                      <select id="cfgNewKeyEnv" class="nexus-select w-full h-9 px-3 rounded-lg bg-nexus-panel border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent">
+                        <option value="Production">Production</option>
+                        <option value="Staging">Staging</option>
+                        <option value="Development">Development</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-nexus-text">
+                      <span class="text-[11px] font-semibold text-nexus-muted">Scopes:</span>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="cfgKeyScope" value="read:metrics" checked class="accent-[#53e5c2]" /><span>read:metrics</span></label>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="cfgKeyScope" value="write:events" checked class="accent-[#53e5c2]" /><span>write:events</span></label>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="cfgKeyScope" value="admin:keys" class="accent-[#53e5c2]" /><span>admin:keys</span></label>
+                    </div>
+                    <button type="submit" class="h-9 px-4 rounded-lg bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition shrink-0">+ Create Key</button>
+                  </div>
+                </form>
+
+                <!-- Key Filter -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <span class="text-[10px] font-bold tracking-[1.5px] text-nexus-muted uppercase">REGISTERED API KEYS</span>
+                  <select id="cfgApiKeyStatusFilter" aria-label="Filter API keys by status" class="nexus-select h-8 px-2.5 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text text-[11px] focus:outline-none focus:border-nexus-accent">
+                    <option value="all">All Statuses</option>
+                    <option value="Active">Active</option>
+                    <option value="Revoked">Revoked</option>
+                  </select>
+                </div>
+
+                <!-- API Keys List -->
+                <div id="cfgApiKeysList" class="space-y-2.5"></div>
+              </section>
+            </div>
+                  
           </div>
         </section>
 
@@ -2351,11 +3107,93 @@
       </form>
     </div>
   </div>
+
+  <!-- 7. Audit Trail Detail & Before/After Diff Modal -->
+  <div id="auditDetailModal" role="dialog" aria-modal="true" aria-labelledby="auditModalTitle" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-2xl rounded-2xl bg-nexus-panel border border-nexus-border p-6 shadow-2xl max-h-[88vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 pb-4 border-b border-nexus-border">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="auditModalId" class="font-mono text-xs font-bold text-nexus-accent">AUD-1001</span>
+            <span id="auditModalActionBadge"></span>
+            <span id="auditModalResourceBadge"></span>
+          </div>
+          <h3 id="auditModalTitle" class="font-display font-bold text-base text-nexus-text mt-1.5">Audit Event Details</h3>
+        </div>
+        <button type="button" data-close-modal="auditDetailModal" aria-label="Close modal" class="w-8 h-8 rounded-lg bg-nexus-raised border border-nexus-border text-nexus-text hover:text-nexus-accent shrink-0">&times;</button>
+      </div>
+
+      <div class="py-4 space-y-4 text-xs">
+        <!-- Actor & Event Metadata -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+            <span class="block text-[10px] text-nexus-muted uppercase">Actor (User &amp; Role)</span>
+            <strong id="auditModalActor" class="block text-nexus-text mt-1">—</strong>
+            <span id="auditModalActorEmail" class="block text-[11px] text-nexus-muted mt-0.5">—</span>
+          </div>
+          <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+            <span class="block text-[10px] text-nexus-muted uppercase">Workspace Context</span>
+            <strong id="auditModalWorkspace" class="block text-nexus-text mt-1">—</strong>
+            <span id="auditModalWorkspaceId" class="block font-mono text-[10px] text-nexus-accent mt-0.5">—</span>
+          </div>
+          <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+            <span class="block text-[10px] text-nexus-muted uppercase">Resource &amp; Target ID</span>
+            <strong id="auditModalTarget" class="block text-nexus-text mt-1">—</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border">
+            <span class="block text-[10px] text-nexus-muted uppercase">Standardized Timestamp</span>
+            <strong id="auditModalTimestamp" class="block font-mono text-[11px] text-nexus-text tabular-nums mt-1">—</strong>
+            <span id="auditModalIso" class="block font-mono text-[10px] text-nexus-muted mt-0.5">—</span>
+          </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="p-3.5 rounded-xl bg-nexus-raised border border-nexus-border">
+          <span class="block text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1">Action Description</span>
+          <p id="auditModalSummary" class="text-xs text-nexus-text leading-relaxed">—</p>
+        </div>
+
+        <!-- Complete Change Tracking: Before vs After -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted">Complete Change Tracking (Before → After)</span>
+            <span id="auditModalDiffCount" class="font-mono text-[10px] text-nexus-accent tabular-nums">0 fields</span>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-nexus-border">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-white/[0.02] border-b border-nexus-border text-[10px] font-bold uppercase tracking-wider text-nexus-muted">
+                  <th class="px-3.5 py-2.5">Field</th>
+                  <th class="px-3.5 py-2.5">Before Value</th>
+                  <th class="px-3.5 py-2.5">After Value</th>
+                </tr>
+              </thead>
+              <tbody id="auditModalDiffBody" class="divide-y divide-nexus-border/60"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Raw JSON Metadata -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">Before Snapshot (JSON)</div>
+            <pre id="auditModalBeforeJson" class="p-3 rounded-xl bg-nexus-bg border border-nexus-border text-[11px] text-nexus-muted overflow-x-auto font-mono"></pre>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-nexus-muted mb-1.5">After Snapshot (JSON)</div>
+            <pre id="auditModalAfterJson" class="p-3 rounded-xl bg-nexus-bg border border-nexus-border text-[11px] text-nexus-accent overflow-x-auto font-mono"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
         
   <!-- Inline Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-[#142722] border border-nexus-accent/40 text-nexus-accent text-xs font-semibold shadow-2xl"></div>
 
   <script src="script.js"></script>
+  <script src="notifications.js"></script>
+        
 </body>
 </html>
 
