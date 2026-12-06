@@ -8,11 +8,16 @@
       // -------------------------------------------------------------------
       const toastEl = document.getElementById('toast');
       let toastTimer = null;
-      function showToast(msg) {
+      function showToast(msg, type = 'success') {
+        const isError = type === 'error';
         toastEl.textContent = msg;
-        toastEl.classList.remove('hidden');
+        toastEl.setAttribute('role', isError ? 'alert' : 'status');
+        toastEl.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+        toastEl.className = isError
+          ? 'fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#2a1219] border border-rose-500/45 text-nexus-danger text-xs font-semibold shadow-2xl'
+          : 'fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#142722] border border-nexus-accent/40 text-nexus-accent text-xs font-semibold shadow-2xl';
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), isError ? 3600 : 2600);
       }
 
       function openModal(id) {
@@ -3092,8 +3097,9 @@
 
         try {
           localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+          return { ok: true };
         } catch (err) {
-          // Ignore storage write errors in restricted environments
+          return { ok: false, reason: 'storage' };
         }
       }
 
@@ -3112,8 +3118,14 @@
         showToast('New API key generated — click Save Changes to save');
       });
       document.getElementById('saveSettingsBtn').addEventListener('click', () => {
-        saveWorkspaceSettings();
-        showToast('All workspace settings saved');
+        const res = saveWorkspaceSettings();
+        if (res && res.ok) {
+          showToast('All workspace settings saved');
+        } else if (res && res.reason === 'duplicate') {
+          showToast(`Workspace "${res.name}" already exists`, 'error');
+        } else {
+          showToast('Save failed: browser storage unavailable or full', 'error');
+        }
       });
 
       loadWorkspaceSettings();
@@ -4081,12 +4093,13 @@
       }
 
       function saveActiveWorkspaceContext() {
-        if (isSwitchingWorkspace || !activeWorkspaceId) return;
+        if (isSwitchingWorkspace || !activeWorkspaceId) return true;
         wsContexts[activeWorkspaceId] = captureCurrentContext();
         try {
           localStorage.setItem(WS_CONTEXT_STORAGE_KEY, JSON.stringify(wsContexts));
+          return true;
         } catch (err) {
-          // Ignore storage write errors
+          return false;
         }
       }
 
@@ -4219,8 +4232,9 @@
             activeId: activeWorkspaceId,
             workspaces: wsList
           }));
+          return true;
         } catch (err) {
-          // Ignore storage write errors
+          return false;
         }
       }
 
@@ -4657,14 +4671,15 @@
       // Sync changes made in existing Settings "Workspace Profile" back into Workspace Listing
       function syncActiveWorkspaceFromProfile() {
         const ws = getActiveWorkspace();
-        if (!ws) return;
+        if (!ws) return true;
         ws.name = (settingsNameInput?.value || ws.name).trim() || ws.name;
         if (settingsRegionSelect && Object.prototype.hasOwnProperty.call(WS_REGION_LABELS, settingsRegionSelect.value)) {
           ws.region = settingsRegionSelect.value;
         }
         ws.updatedAt = new Date().toISOString();
-        saveWorkspacesToStorage();
+        const saved = saveWorkspacesToStorage();
         renderWorkspaces();
+        return saved;
       }
 
       const _origSaveWorkspaceSettings = saveWorkspaceSettings;
@@ -4673,12 +4688,15 @@
         const nextName = (settingsNameInput?.value || '').trim() || 'Northstar Labs';
         if (ws && isDuplicateWorkspaceName(nextName, ws.id)) {
           settingsNameInput.value = ws.name;
-          setTimeout(() => showToast(`Workspace "${nextName}" already exists`), 0);
-          return;
+          return { ok: false, reason: 'duplicate', name: nextName };
         }
-        _origSaveWorkspaceSettings.apply(this, arguments);
-        syncActiveWorkspaceFromProfile();
-        saveActiveWorkspaceContext();
+        const baseRes = _origSaveWorkspaceSettings.apply(this, arguments);
+        const profileOk = syncActiveWorkspaceFromProfile();
+        const contextOk = saveActiveWorkspaceContext();
+        if ((baseRes && !baseRes.ok) || !profileOk || !contextOk) {
+          return { ok: false, reason: 'storage' };
+        }
+        return { ok: true };
       };
 
       const _origRenderIncidentsWs = renderIncidents;
@@ -4712,6 +4730,3142 @@
       applyActiveWorkspaceToUI(getActiveWorkspace(), false);
       applyWorkspaceContext(getActiveWorkspace());
       renderWorkspaces();
+
+      // -------------------------------------------------------------------
+      // 13. TEAMS, RBAC, PERMISSION MATRIX & INVITATION MANAGEMENT
+      // -------------------------------------------------------------------
+      const RBAC_STORAGE_KEY = 'nexusCoreRbac_v1';
+      const RBAC_ROLES = ['Owner', 'Admin', 'Manager', 'Analyst', 'Viewer'];
+      const RBAC_ROLE_DESC = {
+        Owner: 'Unrestricted workspace ownership, billing/settings control, and full access to all 8 modules.',
+        Admin: 'Full operational and governance access across infrastructure, AI, team access, and settings.',
+        Manager: 'Manages daily operations across Overview, Infrastructure, AI, Data, and API Logs; view-only on Teams.',
+        Analyst: 'Full analytics and data exploration access with read-only visibility into operational telemetry.',
+        Viewer: 'Read-only visibility across core monitoring modules; no access to Teams or Settings.'
+      };
+      const RBAC_MODULES = [
+        { id: 'overview', name: 'Overview', scope: 'Command Center & Operational View' },
+        { id: 'analytics', name: 'Analytics', scope: 'Trends, KPIs & Comparative Insights' },
+        { id: 'data', name: 'Data Explorer', scope: 'Records, Search & CSV Export' },
+        { id: 'infrastructure', name: 'Infrastructure', scope: 'Health Checks, SLA & Incidents' },
+        { id: 'ai', name: 'AI Intelligence', scope: 'Model Registry & Provider Control' },
+        { id: 'logs', name: 'API & Event Logs', scope: 'Traffic Diagnostics & Export' },
+        { id: 'team', name: 'Teams & Access', scope: 'Members, Roles & Invitations' },
+        { id: 'settings', name: 'Settings', scope: 'Workspace Profile & API Keys' }
+      ];
+      const RBAC_PERM_CYCLE = ['Full', 'View', 'None'];
+
+      function createDefaultRbacMatrix() {
+        return {
+          Owner:   { overview: 'Full', analytics: 'Full', data: 'Full', infrastructure: 'Full', ai: 'Full', logs: 'Full', team: 'Full', settings: 'Full' },
+          Admin:   { overview: 'Full', analytics: 'Full', data: 'Full', infrastructure: 'Full', ai: 'Full', logs: 'Full', team: 'Full', settings: 'Full' },
+          Manager: { overview: 'Full', analytics: 'Full', data: 'Full', infrastructure: 'Full', ai: 'Full', logs: 'Full', team: 'View', settings: 'None' },
+          Analyst: { overview: 'View', analytics: 'Full', data: 'Full', infrastructure: 'View', ai: 'View', logs: 'View', team: 'None', settings: 'None' },
+          Viewer:  { overview: 'View', analytics: 'View', data: 'View', infrastructure: 'View', ai: 'View', logs: 'View', team: 'None', settings: 'None' }
+        };
+      }
+
+      let rbacStore = {};
+      let rbacLastWsId = activeWorkspaceId;
+      let selectedMemberEmail = null;
+      let rbacRemoveArmed = false;
+      let rbacRemoveTimer = null;
+      let rbacResetMatrixArmed = false;
+      let rbacResetMatrixTimer = null;
+
+      function loadRbacStore() {
+        try {
+          const raw = localStorage.getItem(RBAC_STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') rbacStore = parsed;
+        } catch (err) {
+          // Ignore storage read errors
+        }
+      }
+
+      function saveRbacStore() {
+        try {
+          localStorage.setItem(RBAC_STORAGE_KEY, JSON.stringify(rbacStore));
+        } catch (err) {
+          // Ignore storage write errors
+        }
+      }
+
+      function getWorkspaceRbacState() {
+        const wsId = activeWorkspaceId || 'ws_northstar_9f42a';
+        if (!rbacStore[wsId]) {
+          rbacStore[wsId] = {
+            matrix: createDefaultRbacMatrix(),
+            inviteLog: [
+              { action: 'Sent', detail: 'Initial invitation recorded for pending workspace members.', at: new Date().toISOString() }
+            ]
+          };
+        }
+        const st = rbacStore[wsId];
+        if (!st.matrix) st.matrix = createDefaultRbacMatrix();
+        RBAC_ROLES.forEach((role) => {
+          if (!st.matrix[role]) st.matrix[role] = createDefaultRbacMatrix()[role];
+          RBAC_MODULES.forEach((mod) => {
+            if (!RBAC_PERM_CYCLE.includes(st.matrix[role][mod.id])) {
+              st.matrix[role][mod.id] = createDefaultRbacMatrix()[role][mod.id];
+            }
+          });
+        });
+        if (!Array.isArray(st.inviteLog)) st.inviteLog = [];
+        return st;
+      }
+
+      function pushRbacInviteLog(action, detail) {
+        const st = getWorkspaceRbacState();
+        st.inviteLog.unshift({ action, detail, at: new Date().toISOString() });
+        if (st.inviteLog.length > 8) st.inviteLog.length = 8;
+        saveRbacStore();
+      }
+
+      function rbacRoleBadge(role) {
+        const map = {
+          Owner: 'bg-nexus-accent/15 border-nexus-accent/35 text-nexus-accent',
+          Admin: 'bg-nexus-blue/15 border-nexus-blue/35 text-nexus-blue',
+          Manager: 'bg-nexus-purple/15 border-nexus-purple/35 text-nexus-purple',
+          Analyst: 'bg-nexus-amber/15 border-nexus-amber/35 text-nexus-amber',
+          Viewer: 'bg-slate-500/15 border-nexus-border text-nexus-muted'
+        };
+        const cls = map[role] || map.Viewer;
+        return `<span class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${cls}">${escapeHtml(role)}</span>`;
+      }
+
+      function rbacPermPill(level) {
+        if (level === 'Full') {
+          return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-nexus-accent text-[10px] font-bold">Full</span>';
+        }
+        if (level === 'View') {
+          return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/35 text-nexus-blue text-[10px] font-bold">View</span>';
+        }
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-nexus-bg border border-nexus-border text-nexus-muted text-[10px] font-semibold">None</span>';
+      }
+
+      function isInviteExpired(m, nowMs = Date.now()) {
+        if (!m || !m.expiresAt) return false;
+        const expMs = new Date(m.expiresAt).getTime();
+        return !Number.isNaN(expMs) && expMs <= nowMs;
+      }
+
+      function normalizeTeamMembers() {
+        const nowMs = Date.now();
+        teamMembers.forEach((m, idx) => {
+          if (m.role === 'Engineer') {
+            m.role = m.status === 'Pending' ? 'Viewer' : 'Manager';
+          }
+          if (!RBAC_ROLES.includes(m.role)) m.role = 'Viewer';
+          if (!['Active', 'Pending', 'Expired', 'Suspended'].includes(m.status)) m.status = 'Active';
+          if (!m.memberId) {
+            m.memberId = `MEM-${String(101 + idx)}`;
+          }
+          if (m.status === 'Pending' || m.status === 'Expired') {
+            if (!m.inviteToken) m.inviteToken = `inv_${Math.random().toString(36).slice(2, 10)}`;
+            if (!m.invitedAt) m.invitedAt = new Date(nowMs - (idx + 1) * 3600000).toISOString();
+            if (!m.expiresAt) m.expiresAt = new Date(nowMs + 7 * 86400000).toISOString();
+            if (m.status === 'Pending' && isInviteExpired(m, nowMs)) {
+              m.status = 'Expired';
+              m.lastActive = 'Invite expired';
+              pushRbacInviteLog('Expired', `${m.name} (${m.email}) invitation expired`);
+            }
+          }
+        });
+      }
+
+      function upgradeTeamRoleDropdowns() {
+        const roleFilterEl = document.getElementById('teamRoleFilter');
+        if (roleFilterEl) {
+          const curVal = roleFilterEl.value;
+          roleFilterEl.innerHTML = '<option value="all">All Roles</option>' +
+            RBAC_ROLES.map((r) => `<option value="${r}">${r}</option>`).join('');
+          if (RBAC_ROLES.includes(curVal) || curVal === 'all') roleFilterEl.value = curVal;
+        }
+
+        // Add Status Filter next to Role Filter without modifying old HTML
+        if (roleFilterEl && !document.getElementById('teamStatusFilter')) {
+          const stSel = document.createElement('select');
+          stSel.id = 'teamStatusFilter';
+          stSel.setAttribute('aria-label', 'Filter members by access status');
+          stSel.className = 'nexus-select h-10 sm:w-44 px-3 rounded-xl bg-nexus-raised border border-nexus-border text-nexus-text text-xs focus:outline-none focus:border-nexus-accent';
+          stSel.innerHTML = `
+            <option value="all">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Pending">Pending</option>
+            <option value="Expired">Expired</option>
+            <option value="Suspended">Suspended</option>
+          `;
+          roleFilterEl.parentNode.appendChild(stSel);
+          stSel.addEventListener('change', () => renderTeam());
+        }
+
+        const inviteRoleEl = document.getElementById('inviteRole');
+        if (inviteRoleEl) {
+          inviteRoleEl.innerHTML = RBAC_ROLES.map((r) => `<option value="${r}"${r === 'Manager' ? ' selected' : ''}>${r}</option>`).join('');
+        }
+      }
+
+      function countActiveOwners() {
+        return teamMembers.filter((m) => m.role === 'Owner' && m.status === 'Active').length;
+      }
+
+      function disarmRbacRemove() {
+        rbacRemoveArmed = false;
+        clearTimeout(rbacRemoveTimer);
+        const btn = document.getElementById('rbacRemoveMemberBtn');
+        if (btn) {
+          btn.textContent = 'Remove Member';
+          btn.className = 'h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-rose-500/15 border border-nexus-border hover:border-rose-500/35 text-nexus-muted hover:text-nexus-danger text-[10px] font-semibold transition';
+        }
+      }
+
+      function renderRbacMemberDetails(filteredList) {
+        const panel = document.getElementById('rbacMemberDetailPanel');
+        if (!panel) return;
+
+        const member = filteredList.find((m) => m.email === selectedMemberEmail)
+          || filteredList[0]
+          || null;
+
+        const roleSelect = document.getElementById('rbacAssignRoleSelect');
+        const applyRoleBtn = document.getElementById('rbacApplyRoleBtn');
+        const removeBtn = document.getElementById('rbacRemoveMemberBtn');
+        const statusBtns = panel.querySelectorAll('#rbacStatusActions button[data-rbac-set-status]');
+
+        if (!member) {
+          selectedMemberEmail = null;
+          document.getElementById('rbacDetailAvatar').textContent = '—';
+          document.getElementById('rbacDetailName').textContent = 'No matching member';
+          document.getElementById('rbacDetailEmail').textContent = 'Adjust search or filters to inspect member access.';
+          document.getElementById('rbacDetailRoleBadge').innerHTML = '';
+          document.getElementById('rbacDetailStatusBadge').innerHTML = '';
+          document.getElementById('rbacDetailMeta').textContent = '—';
+          document.getElementById('rbacRoleDesc').textContent = '—';
+          document.getElementById('rbacMemberPermSummary').textContent = '—';
+          document.getElementById('rbacMemberModulesGrid').innerHTML = '';
+          if (roleSelect) roleSelect.disabled = true;
+          if (applyRoleBtn) applyRoleBtn.disabled = true;
+          if (removeBtn) removeBtn.disabled = true;
+          statusBtns.forEach((b) => { b.disabled = true; });
+          return;
+        }
+
+        selectedMemberEmail = member.email;
+        disarmRbacRemove();
+
+        const initials = String(member.name || 'U')
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((p) => p[0] || '')
+          .join('')
+          .toUpperCase() || 'U';
+
+        document.getElementById('rbacDetailAvatar').textContent = initials;
+        document.getElementById('rbacDetailName').textContent = member.name;
+        document.getElementById('rbacDetailEmail').textContent = member.email;
+        document.getElementById('rbacDetailRoleBadge').innerHTML = rbacRoleBadge(member.role);
+        document.getElementById('rbacDetailStatusBadge').innerHTML = statusBadge(member.status);
+        document.getElementById('rbacDetailMeta').textContent = `${member.memberId || 'MEM'} · ${member.lastActive}`;
+        document.getElementById('rbacRoleDesc').textContent = RBAC_ROLE_DESC[member.role] || '';
+
+        if (roleSelect) {
+          roleSelect.disabled = false;
+          roleSelect.value = member.role;
+        }
+        if (applyRoleBtn) applyRoleBtn.disabled = false;
+        if (removeBtn) removeBtn.disabled = false;
+
+        statusBtns.forEach((b) => {
+          const isCur = b.dataset.rbacSetStatus === member.status;
+          b.disabled = isCur;
+          b.classList.toggle('opacity-40', isCur);
+          b.classList.toggle('cursor-not-allowed', isCur);
+        });
+
+        // Module-wise effective permissions
+        const rbacState = getWorkspaceRbacState();
+        const rolePerms = rbacState.matrix[member.role] || createDefaultRbacMatrix().Viewer;
+        const isLockedOut = member.status !== 'Active';
+
+        const fullCount = isLockedOut ? 0 : RBAC_MODULES.filter((mod) => rolePerms[mod.id] === 'Full').length;
+        const viewCount = isLockedOut ? 0 : RBAC_MODULES.filter((mod) => rolePerms[mod.id] === 'View').length;
+        document.getElementById('rbacMemberPermSummary').textContent = isLockedOut
+          ? `${member.status} · Access paused (${fullCount} Full · ${viewCount} View)`
+          : `${fullCount} Full · ${viewCount} View · ${RBAC_MODULES.length - fullCount - viewCount} None`;
+
+        document.getElementById('rbacMemberModulesGrid').innerHTML = RBAC_MODULES.map((mod) => {
+          const effective = isLockedOut ? 'None' : (rolePerms[mod.id] || 'None');
+          const roleDefault = rolePerms[mod.id] || 'None';
+          return `
+            <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-nexus-text truncate">${escapeHtml(mod.name)}</div>
+                <div class="text-[10px] text-nexus-muted truncate mt-0.5">${isLockedOut ? `Role grants ${roleDefault} when Active` : escapeHtml(mod.scope)}</div>
+              </div>
+              <div class="shrink-0">${rbacPermPill(effective)}</div>
+            </div>`;
+        }).join('');
+      }
+
+      function renderRbacInvitations() {
+        const listEl = document.getElementById('rbacInviteList');
+        const badgeEl = document.getElementById('rbacPendingBadge');
+        const logEl = document.getElementById('rbacInviteLog');
+        if (!listEl) return;
+
+        const invites = teamMembers.filter((m) => m.status === 'Pending' || m.status === 'Expired');
+        const pendingCount = invites.filter((m) => m.status === 'Pending').length;
+        const expiredCount = invites.length - pendingCount;
+        if (badgeEl) {
+          badgeEl.textContent = expiredCount
+            ? `${pendingCount} pending · ${expiredCount} expired`
+            : `${pendingCount} pending`;
+        }
+
+        listEl.innerHTML = invites.length
+          ? invites.map((m) => {
+              const isExp = m.status === 'Expired' || isInviteExpired(m);
+              const sentTxt = m.invitedAt ? fmtWsDate(m.invitedAt) : 'Today';
+              const expTxt = m.expiresAt ? fmtWsDate(m.expiresAt) : 'In 7 days';
+              const cardBorder = isExp ? 'border-rose-500/35 bg-rose-500/5' : 'border-nexus-border bg-nexus-raised';
+              const disabledAttr = isExp ? 'disabled' : '';
+              const disabledCls = isExp ? 'opacity-35 cursor-not-allowed' : '';
+              return `
+                <div class="p-3.5 rounded-xl border space-y-2.5 ${cardBorder}">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-nexus-text truncate">${escapeHtml(m.name)}</div>
+                      <div class="text-[11px] text-nexus-muted truncate">${escapeHtml(m.email)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">${rbacRoleBadge(m.role)}${statusBadge(m.status)}</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono text-slate-400">
+                    <span class="${isExp ? 'text-nexus-danger line-through' : 'text-nexus-accent'}">${escapeHtml(m.inviteToken || 'inv_pending')}</span>
+                    <span>Sent ${sentTxt}</span>
+                    <span class="${isExp ? 'text-nexus-danger font-semibold' : ''}">${isExp ? `Expired ${expTxt}` : `Expires ${expTxt}`}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-nexus-border/60">
+                    <button type="button" data-inv-accept="${escapeHtml(m.email)}" ${disabledAttr} title="${isExp ? 'Expired invite cannot be accepted — resend first' : 'Simulate acceptance'}" class="h-7 px-2.5 rounded-lg bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-[10px] transition ${disabledCls}">Simulate Accept</button>
+                    <button type="button" data-inv-copy="${escapeHtml(m.email)}" ${disabledAttr} title="${isExp ? 'Expired link unavailable' : 'Copy invite link'}" class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-[10px] transition ${disabledCls}">Copy Link</button>
+                    <button type="button" data-inv-resend="${escapeHtml(m.email)}" class="h-7 px-2.5 rounded-lg ${isExp ? 'bg-nexus-blue/20 border-nexus-blue/45 text-nexus-blue' : 'bg-nexus-panel hover:bg-[#1d293a] border-nexus-border text-nexus-blue'} border font-semibold text-[10px] transition">${isExp ? 'Renew & Resend' : 'Resend'}</button>
+                    ${isExp ? '' : `<button type="button" data-inv-expire="${escapeHtml(m.email)}" title="Simulate invitation expiry" class="h-7 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-nexus-amber font-semibold text-[10px] transition">Expire</button>`}
+                    <button type="button" data-inv-revoke="${escapeHtml(m.email)}" class="h-7 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-nexus-danger font-semibold text-[10px] transition">Revoke</button>
+                  </div>
+                </div>`;
+            }).join('')
+          : '<div class="p-5 rounded-xl bg-nexus-raised/50 border border-nexus-border text-center text-xs text-nexus-muted">No pending or expired invitations. Use "+ Invite Member" above to send one.</div>';
+
+        if (logEl) {
+          const st = getWorkspaceRbacState();
+          logEl.innerHTML = st.inviteLog.length
+            ? st.inviteLog.slice(0, 4).map((ev) => `
+                <div class="flex items-start justify-between gap-2 py-1 border-b border-nexus-border/40 last:border-b-0">
+                  <span class="min-w-0"><strong class="text-nexus-text">${escapeHtml(ev.action)}:</strong> ${escapeHtml(ev.detail)}</span>
+                  <span class="font-mono text-[10px] text-slate-500 shrink-0 tabular-nums">${fmtWsDate(ev.at)}</span>
+                </div>`).join('')
+            : '<div class="text-nexus-muted">No invitation activity recorded yet.</div>';
+        }
+      }
+
+      function renderRbacMatrix() {
+        const tbody = document.getElementById('rbacMatrixBody');
+        if (!tbody) return;
+        const st = getWorkspaceRbacState();
+
+        tbody.innerHTML = RBAC_MODULES.map((mod) => {
+          const cells = RBAC_ROLES.map((role) => {
+            const level = st.matrix[role][mod.id] || 'None';
+            const isLocked = role === 'Owner';
+            const btnCls = level === 'Full'
+              ? 'bg-emerald-500/15 border-emerald-500/35 text-nexus-accent hover:bg-emerald-500/25'
+              : (level === 'View'
+                ? 'bg-blue-500/15 border-blue-500/35 text-nexus-blue hover:bg-blue-500/25'
+                : 'bg-nexus-raised border-nexus-border text-nexus-muted hover:text-nexus-text');
+            return `
+              <td class="px-3 py-3 text-center">
+                <button
+                  type="button"
+                  data-matrix-role="${role}"
+                  data-matrix-mod="${mod.id}"
+                  ${isLocked ? 'disabled title="Owner always retains Full access"' : `title="Click to cycle ${role} access on ${mod.name}"`}
+                  class="min-w-[60px] h-7 px-2.5 rounded-lg border text-[11px] font-semibold transition ${btnCls} ${isLocked ? 'opacity-85 cursor-default' : 'cursor-pointer'}"
+                >
+                  ${level}${isLocked ? ' 🔒' : ''}
+                </button>
+              </td>`;
+          }).join('');
+
+          return `
+            <tr class="hover:bg-white/[0.02] transition">
+              <td class="px-4 py-3">
+                <div class="font-semibold text-nexus-text">${escapeHtml(mod.name)}</div>
+                <div class="text-[10px] text-nexus-muted mt-0.5">${escapeHtml(mod.scope)}</div>
+              </td>
+              ${cells}
+            </tr>`;
+        }).join('');
+      }
+
+      // Override renderTeam cleanly (preserves Section 8 KPIs & Section 12 Workspace Context Auto-Save)
+      const _origRenderTeamRbac = renderTeam;
+      renderTeam = function () {
+        if (activeWorkspaceId !== rbacLastWsId) {
+          rbacLastWsId = activeWorkspaceId;
+          selectedMemberEmail = null;
+        }
+        normalizeTeamMembers();
+        _origRenderTeamRbac.apply(this, arguments);
+
+        const q = (document.getElementById('teamSearchInput')?.value || '').trim().toLowerCase();
+        const role = document.getElementById('teamRoleFilter')?.value || 'all';
+        const statusFilter = document.getElementById('teamStatusFilter')?.value || 'all';
+
+        const list = teamMembers.filter((m) =>
+          `${m.name} ${m.email} ${m.role} ${m.status}`.toLowerCase().includes(q) &&
+          (role === 'all' || m.role === role) &&
+          (statusFilter === 'all' || m.status === statusFilter)
+        );
+
+        if (list.length && !list.some((m) => m.email === selectedMemberEmail)) {
+          selectedMemberEmail = list[0].email;
+        }
+
+        const tbody = document.getElementById('teamTableBody');
+        if (tbody) {
+          tbody.innerHTML = list.length
+            ? list.map((m) => {
+                const isSel = m.email === selectedMemberEmail;
+                const rowCls = isSel
+                  ? 'bg-nexus-accent/10 border-l-2 border-l-nexus-accent'
+                  : 'hover:bg-white/[0.03]';
+                return `
+                  <tr class="cursor-pointer transition ${rowCls}" data-member-email="${escapeHtml(m.email)}" tabindex="0" role="button">
+                    <td class="px-5 py-3.5">
+                      <div class="font-semibold text-nexus-text">${escapeHtml(m.name)}</div>
+                      <div class="text-[11px] text-nexus-muted">${escapeHtml(m.email)}</div>
+                    </td>
+                    <td class="px-5 py-3.5">${rbacRoleBadge(m.role)}</td>
+                    <td class="px-5 py-3.5">${statusBadge(m.status)}</td>
+                    <td class="px-5 py-3.5 text-nexus-muted">
+                      <div>${escapeHtml(m.lastActive)}</div>
+                      <div class="text-[10px] text-nexus-accent/80 mt-0.5">${isSel ? 'Inspecting below' : 'Tap to manage'}</div>
+                    </td>
+                  </tr>`;
+              }).join('')
+            : '<tr><td colspan="4" class="px-5 py-8 text-center text-xs text-nexus-muted">No members match the active filters.</td></tr>';
+        }
+
+        renderRbacMemberDetails(list);
+        renderRbacInvitations();
+        renderRbacMatrix();
+        saveRbacStore();
+      };
+
+      // Re-wire search/role filters so upgraded renderTeam always renders final DOM
+      document.getElementById('teamSearchInput')?.addEventListener('input', () => renderTeam());
+      document.getElementById('teamRoleFilter')?.addEventListener('change', () => renderTeam());
+
+      // Table Row Selection (Mouse + Keyboard)
+      const teamTbodyEl = document.getElementById('teamTableBody');
+      teamTbodyEl?.addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-member-email]');
+        if (!row) return;
+        selectedMemberEmail = row.dataset.memberEmail;
+        renderTeam();
+      });
+      teamTbodyEl?.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest('tr[data-member-email]');
+        if (!row) return;
+        e.preventDefault();
+        selectedMemberEmail = row.dataset.memberEmail;
+        renderTeam();
+      });
+
+      // Role Assignment Handler
+      document.getElementById('rbacApplyRoleBtn')?.addEventListener('click', () => {
+        const member = teamMembers.find((m) => m.email === selectedMemberEmail);
+        const nextRole = document.getElementById('rbacAssignRoleSelect')?.value;
+        if (!member || !RBAC_ROLES.includes(nextRole)) return;
+        if (member.role === nextRole) {
+          showToast(`${member.name} already has the ${nextRole} role`);
+          return;
+        }
+        if (member.role === 'Owner' && member.status === 'Active' && nextRole !== 'Owner' && countActiveOwners() <= 1) {
+          showToast('At least one Active Owner must remain in this workspace');
+          document.getElementById('rbacAssignRoleSelect').value = 'Owner';
+          return;
+        }
+        const prevRole = member.role;
+        member.role = nextRole;
+        renderTeam();
+        showToast(`${member.name}: ${prevRole} → ${nextRole}`);
+      });
+
+      // Access Status Management Handler
+      document.getElementById('rbacStatusActions')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-rbac-set-status]');
+        if (!btn) return;
+        const member = teamMembers.find((m) => m.email === selectedMemberEmail);
+        const nextStatus = btn.dataset.rbacSetStatus;
+        if (!member || member.status === nextStatus) return;
+
+        if (member.role === 'Owner' && member.status === 'Active' && nextStatus !== 'Active' && countActiveOwners() <= 1) {
+          showToast('Cannot suspend or change status of the last Active Owner');
+          return;
+        }
+              
+        if (member.status === 'Expired' && nextStatus === 'Active') {
+          showToast('Invite expired — use "Renew & Resend" or Set Pending first');
+          return;
+        }
+
+        const prevStatus = member.status;
+        member.status = nextStatus;
+        if (nextStatus === 'Active') {
+          member.lastActive = prevStatus === 'Pending' ? 'Joined just now' : 'Reactivated now';
+        } else if (nextStatus === 'Suspended') {
+          member.lastActive = 'Access suspended';
+        } else {
+          member.lastActive = 'Invite pending';
+          member.inviteToken = member.inviteToken || `inv_${Math.random().toString(36).slice(2, 10)}`;
+          member.invitedAt = new Date().toISOString();
+          member.expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
+        }
+        renderTeam();
+        showToast(`${member.name} status set to ${nextStatus}`);
+      });
+
+      // Remove Member (2-Step Confirm + Last Owner Protection)
+      document.getElementById('rbacRemoveMemberBtn')?.addEventListener('click', () => {
+        const member = teamMembers.find((m) => m.email === selectedMemberEmail);
+        if (!member) return;
+        if (member.role === 'Owner' && member.status === 'Active' && countActiveOwners() <= 1) {
+          showToast('Cannot remove the last Active Owner');
+          return;
+        }
+        const btn = document.getElementById('rbacRemoveMemberBtn');
+        if (!rbacRemoveArmed) {
+          rbacRemoveArmed = true;
+          btn.textContent = '⚠ Confirm Remove?';
+          btn.className = 'h-7 px-2.5 rounded-lg bg-rose-500/20 border border-rose-500/45 text-nexus-danger text-[10px] font-bold transition';
+          showToast(`Tap "Confirm Remove?" within 4s to remove ${member.name}`);
+          clearTimeout(rbacRemoveTimer);
+          rbacRemoveTimer = setTimeout(disarmRbacRemove, 4000);
+          return;
+        }
+        disarmRbacRemove();
+        const idx = teamMembers.findIndex((m) => m.email === member.email);
+        if (idx !== -1) teamMembers.splice(idx, 1);
+        selectedMemberEmail = teamMembers[0] ? teamMembers[0].email : null;
+        renderTeam();
+        showToast(`Removed ${member.name} from workspace`);
+      });
+
+      // Capture-Phase Invite Form Override (All 5 Roles + Duplicate Email Check + Lifecycle Metadata)
+      document.getElementById('inviteModal')?.addEventListener('submit', (e) => {
+        if (e.target.id !== 'inviteMemberForm') return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        const name = (document.getElementById('inviteName')?.value || '').trim();
+        const email = (document.getElementById('inviteEmail')?.value || '').trim().toLowerCase();
+        const role = document.getElementById('inviteRole')?.value || 'Viewer';
+        if (!name || !email) return;
+
+        if (teamMembers.some((m) => m.email.trim().toLowerCase() === email)) {
+          showToast(`Member with email "${email}" already exists`);
+          document.getElementById('inviteEmail')?.focus();
+          return;
+        }
+
+        const nowMs = Date.now();
+        const token = `inv_${Math.random().toString(36).slice(2, 10)}`;
+        teamMembers.unshift({
+          memberId: `MEM-${Math.floor(200 + Math.random() * 799)}`,
+          name,
+          email,
+          role: RBAC_ROLES.includes(role) ? role : 'Viewer',
+          status: 'Pending',
+          lastActive: 'Invite sent',
+          inviteToken: token,
+          invitedAt: new Date(nowMs).toISOString(),
+          expiresAt: new Date(nowMs + 7 * 86400000).toISOString()
+        });
+
+        selectedMemberEmail = email;
+        pushRbacInviteLog('Invited', `${name} (${email}) as ${role}`);
+        e.target.reset();
+        closeModal('inviteModal');
+        renderTeam();
+        showToast(`Simulated invite created for ${name} (${role})`);
+      }, true);
+
+      // Invitation Lifecycle Actions (Simulate Accept / Copy Link / Resend / Expire / Revoke)
+      document.getElementById('rbacInviteList')?.addEventListener('click', (e) => {
+        const acceptBtn = e.target.closest('button[data-inv-accept]');
+        if (acceptBtn) {
+          const m = teamMembers.find((item) => item.email === acceptBtn.dataset.invAccept);
+          if (!m) return;
+          if (m.status === 'Expired' || isInviteExpired(m)) {
+            renderTeam();
+            showToast(`Invite expired for ${m.name} — use "Renew & Resend" first`);
+            return;
+          }
+          m.status = 'Active';
+          m.lastActive = 'Joined just now';
+          selectedMemberEmail = m.email;
+          pushRbacInviteLog('Accepted', `${m.name} accepted ${m.role} invite (simulated)`);
+          renderTeam();
+          showToast(`${m.name} is now Active (${m.role})`);
+          return;
+        }
+
+        const copyBtn = e.target.closest('button[data-inv-copy]');
+        if (copyBtn) {
+          const m = teamMembers.find((item) => item.email === copyBtn.dataset.invCopy);
+          if (!m) return;
+          if (m.status === 'Expired' || isInviteExpired(m)) {
+            renderTeam();
+            showToast('Expired invite link cannot be copied — renew first');
+            return;
+          }
+          const ws = getActiveWorkspace();
+          const url = `https://nexuscore.app/invite?ws=${encodeURIComponent(ws?.id || 'ws')}&token=${encodeURIComponent(m.inviteToken || 'inv_demo')}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).catch(() => {});
+          }
+          showToast(`Invite link copied for ${m.name}`);
+          return;
+        }
+
+        const resendBtn = e.target.closest('button[data-inv-resend]');
+        if (resendBtn) {
+          const m = teamMembers.find((item) => item.email === resendBtn.dataset.invResend);
+          if (!m) return;
+          const wasExpired = m.status === 'Expired';
+          m.status = 'Pending';
+          m.inviteToken = `inv_${Math.random().toString(36).slice(2, 10)}`;
+          m.invitedAt = new Date().toISOString();
+          m.expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
+          m.lastActive = wasExpired ? 'Invite renewed' : 'Invite resent';
+          pushRbacInviteLog(wasExpired ? 'Renewed' : 'Resent', `${wasExpired ? 'Expired invite renewed' : 'Invitation resent'} for ${m.email}`);
+          renderTeam();
+          showToast(wasExpired ? `Renewed & resent invite to ${m.email}` : `Invitation resent to ${m.email}`);
+          return;
+        }
+
+        const expireBtn = e.target.closest('button[data-inv-expire]');
+        if (expireBtn) {
+          const m = teamMembers.find((item) => item.email === expireBtn.dataset.invExpire && item.status === 'Pending');
+          if (!m) return;
+          m.expiresAt = new Date(Date.now() - 60000).toISOString();
+          renderTeam();
+          showToast(`Invite expired for ${m.name}`);
+          return;
+        }
+
+        const revokeBtn = e.target.closest('button[data-inv-revoke]');
+        if (revokeBtn) {
+          const email = revokeBtn.dataset.invRevoke;
+          const idx = teamMembers.findIndex((item) => item.email === email && (item.status === 'Pending' || item.status === 'Expired'));
+          if (idx === -1) return;
+          const removed = teamMembers.splice(idx, 1)[0];
+          if (selectedMemberEmail === removed.email) {
+            selectedMemberEmail = teamMembers[0] ? teamMembers[0].email : null;
+          }
+          pushRbacInviteLog('Revoked', `Cancelled ${removed.status.toLowerCase()} invite for ${removed.email}`);
+          renderTeam();
+          showToast(`Invitation revoked for ${removed.name}`);
+        }
+      });
+
+      // Interactive Permission Matrix Cycling
+      document.getElementById('rbacMatrixBody')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-matrix-role][data-matrix-mod]');
+        if (!btn || btn.disabled) return;
+        const role = btn.dataset.matrixRole;
+        const modId = btn.dataset.matrixMod;
+        if (role === 'Owner') return;
+
+        const st = getWorkspaceRbacState();
+        const current = st.matrix[role][modId] || 'None';
+        const next = RBAC_PERM_CYCLE[(RBAC_PERM_CYCLE.indexOf(current) + 1) % RBAC_PERM_CYCLE.length];
+        st.matrix[role][modId] = next;
+        saveRbacStore();
+        renderTeam();
+        const modObj = RBAC_MODULES.find((m) => m.id === modId);
+        showToast(`${role} · ${modObj ? modObj.name : modId} set to ${next}`);
+      });
+
+      // Reset Permission Matrix (2-Step Safe Confirm)
+      const rbacResetMatrixBtn = document.getElementById('rbacResetMatrixBtn');
+      function disarmRbacMatrixReset() {
+        rbacResetMatrixArmed = false;
+        clearTimeout(rbacResetMatrixTimer);
+        if (rbacResetMatrixBtn) {
+          rbacResetMatrixBtn.textContent = '↺ Reset Matrix';
+          rbacResetMatrixBtn.className = 'px-2 py-0.5 rounded-full bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border hover:border-nexus-accent/50 text-[10px] font-semibold text-nexus-muted hover:text-nexus-accent transition';
+        }
+      }
+      rbacResetMatrixBtn?.addEventListener('click', () => {
+        if (!rbacResetMatrixArmed) {
+          rbacResetMatrixArmed = true;
+          rbacResetMatrixBtn.textContent = '⚠ Confirm Reset?';
+          rbacResetMatrixBtn.className = 'px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-[10px] font-bold text-nexus-danger transition';
+          showToast('Tap "Confirm Reset?" within 4s to restore default permissions');
+          clearTimeout(rbacResetMatrixTimer);
+          rbacResetMatrixTimer = setTimeout(disarmRbacMatrixReset, 4000);
+          return;
+        }
+        disarmRbacMatrixReset();
+        const st = getWorkspaceRbacState();
+        st.matrix = createDefaultRbacMatrix();
+        saveRbacStore();
+        renderTeam();
+        showToast('Permission matrix restored to defaults');
+      });
+
+      // Initialize RBAC Module
+      loadRbacStore();
+      upgradeTeamRoleDropdowns();
+      renderTeam();
+
+      setInterval(() => {
+        if (!document.hidden && teamMembers.some((m) => m.status === 'Pending' && isInviteExpired(m))) {
+          renderTeam();
+        }
+      }, 30000);
+
+      // -------------------------------------------------------------------
+      // 14. EXTENDED SETTINGS SUITE (GENERAL · ACCOUNT · PROFILE · APPEARANCE · SECURITY · API)
+      // -------------------------------------------------------------------
+      const CFG_STORAGE_KEY = 'nexusCoreExtendedSettings_v1';
+      const topbarAvatarEl = document.querySelector('header div[title="Workspace administrator"]');
+
+      function cfgMakeMaskedKey(env) {
+        const prefix = env === 'Production' ? 'nxc_live_' : (env === 'Staging' ? 'nxc_stg_' : 'nxc_dev_');
+        const h = () => Math.random().toString(16).slice(2, 6);
+        return `${prefix}${h()}••••••••••••${h()}`;
+      }
+
+      async function copyTextReliably(text) {
+        const value = String(text ?? '');
+        if (!value) return false;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(value);
+            return true;
+          } catch (err) {
+            // Fall through to execCommand fallback
+          }
+        }
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = value;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const copied = document.execCommand('copy');
+          ta.remove();
+          return Boolean(copied);
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function createDefaultExtendedSettings() {
+        const now = Date.now();
+        return {
+          general: {
+            timezone: 'Asia/Kolkata',
+            locale: 'en-US',
+            dateFormat: 'mdy-12',
+            defaultPage: 'overview',
+            autoSync: true
+          },
+          account: {
+            status: 'Active',
+            recoveryEmail: 'security@northstarlabs.io',
+            orgType: 'Technology & SaaS',
+            loginAlerts: true,
+            maintNotices: true,
+            notifications: [
+              {
+                id: 'ACC-NOTIF-1',
+                kind: 'login',
+                title: 'New device sign-in verified (Mobile Chrome · Android)',
+                detail: 'Session SES-01 authenticated from Aligarh, IN. Login alert delivered to security@northstarlabs.io.',
+                at: new Date(now - 14 * 60000).toISOString()
+              },
+              {
+                id: 'ACC-NOTIF-2',
+                kind: 'maintenance',
+                title: 'Scheduled EU-West control-plane maintenance window',
+                detail: 'Zero-downtime telemetry patch window scheduled for Sunday 02:00 UTC (estimated duration 15 min).',
+                at: new Date(now - 42 * 60000).toISOString()
+              }
+            ]
+          },
+          profile: {
+            name: 'Mohd Arif',
+            handle: '@arif_core',
+            email: 'arif@northstarlabs.io',
+            title: 'Platform Administrator',
+            bio: 'Managing multi-workspace telemetry, AI infrastructure, and enterprise access controls.'
+          },
+          appearance: {
+            theme: 'obsidian',
+            accent: 'mint',
+            density: 'comfortable',
+            reduceMotion: false
+          },
+          security: {
+            twoFactor: true,
+            enforceSso: false,
+            sessionTimeout: '30m',
+            ipAllowlist: '10.0.0.0/8, 172.16.0.0/12',
+            sessions: [
+              { id: 'SES-01', device: 'Mobile Chrome · Android', location: 'Aligarh, IN', lastSeen: 'Active now', current: true },
+              { id: 'SES-02', device: 'Nexus Web Console · Edge', location: 'Frankfurt, DE', lastSeen: '18 min ago', current: false },
+              { id: 'SES-03', device: 'CLI Worker · Node SDK', location: 'Virginia, US', lastSeen: '2 hrs ago', current: false }
+            ]
+          },
+          apiKeys: [
+            {
+              id: 'KEY-101',
+              name: 'Primary Production Gateway',
+              env: 'Production',
+              maskedKey: 'nxc_live_98a4••••••••••••7c21',
+              scopes: ['read:metrics', 'write:events', 'admin:keys'],
+              status: 'Active',
+              createdAt: '2026-09-12T10:00:00.000Z',
+              lastUsed: '2 min ago'
+            },
+            {
+              id: 'KEY-102',
+              name: 'Analytics Ingestion Pipeline',
+              env: 'Staging',
+              maskedKey: 'nxc_stg_4b2e••••••••••••81f0',
+              scopes: ['read:metrics', 'write:events'],
+              status: 'Active',
+              createdAt: '2026-10-28T14:20:00.000Z',
+              lastUsed: '34 min ago'
+            },
+            {
+              id: 'KEY-103',
+              name: 'Legacy Audit Export Script',
+              env: 'Development',
+              maskedKey: 'nxc_dev_1d9c••••••••••••3a77',
+              scopes: ['read:metrics'],
+              status: 'Revoked',
+              createdAt: '2026-07-04T08:15:00.000Z',
+              lastUsed: 'Nov 14, 2026'
+            }
+          ]
+        };
+      }
+
+      let cfgState = createDefaultExtendedSettings();
+      let cfgRevokeAllArmed = false;
+      let cfgRevokeAllTimer = null;
+      let isSyncingTelemetryFlag = false;
+
+      function loadExtendedSettings() {
+        try {
+          const raw = localStorage.getItem(CFG_STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || typeof saved !== 'object') return;
+          const def = createDefaultExtendedSettings();
+          cfgState = {
+            general: { ...def.general, ...(saved.general || {}) },
+            account: {
+              ...def.account,
+              ...(saved.account || {}),
+              notifications: Array.isArray(saved.account?.notifications)
+                ? saved.account.notifications
+                : def.account.notifications
+            },
+            profile: { ...def.profile, ...(saved.profile || {}) },
+            appearance: { ...def.appearance, ...(saved.appearance || {}) },
+            security: {
+              ...def.security,
+              ...(saved.security || {}),
+              sessions: Array.isArray(saved.security?.sessions)
+                ? saved.security.sessions
+                : def.security.sessions
+            },
+            apiKeys: Array.isArray(saved.apiKeys) ? saved.apiKeys : def.apiKeys,
+            apiKeySeq: Number(saved.apiKeySeq) || 104
+          };
+        } catch (err) {
+          // Ignore storage read errors
+        }
+      }
+
+      function cfgGenerateUniqueApiKeyId() {
+        const existingIds = new Set(cfgState.apiKeys.map((k) => String(k.id)));
+        const maxExisting = cfgState.apiKeys.reduce((max, k) => {
+          const m = String(k.id || '').match(/^KEY-(\d+)$/);
+          return m ? Math.max(max, Number(m[1])) : max;
+        }, 100);
+        let seq = Math.max(Number(cfgState.apiKeySeq) || 104, maxExisting + 1);
+        let candidate = `KEY-${seq}`;
+        while (existingIds.has(candidate)) {
+          seq += 1;
+          candidate = `KEY-${seq}`;
+        }
+        cfgState.apiKeySeq = seq + 1;
+        return candidate;
+      }
+
+      function saveExtendedSettings() {
+        try {
+          localStorage.setItem(CFG_STORAGE_KEY, JSON.stringify(cfgState));
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      // --- A. GLOBAL TIMEZONE, LOCALE & DATE FORMATTER ---
+      function formatWithGeneralPrefs(input, mode = 'datetime') {
+        const d = input instanceof Date ? input : new Date(input);
+        if (!input || Number.isNaN(d.getTime())) return '—';
+        const tz = cfgState.general.timezone || 'Asia/Kolkata';
+        const loc = cfgState.general.locale || 'en-US';
+        const fmt = cfgState.general.dateFormat || 'mdy-12';
+
+        try {
+          if (fmt === 'dmy-24' || fmt === 'iso-24') {
+            const parts = new Intl.DateTimeFormat('en-GB', {
+              timeZone: tz,
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hourCycle: 'h23'
+            }).formatToParts(d);
+            const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+            const hh = map.hour === '24' ? '00' : map.hour;
+            const dateStr = fmt === 'iso-24'
+              ? `${map.year}-${map.month}-${map.day}`
+              : `${map.day}/${map.month}/${map.year}`;
+            if (mode === 'date') return dateStr;
+            if (mode === 'time') return `${hh}:${map.minute}:${map.second}`;
+            return fmt === 'iso-24'
+              ? `${dateStr} ${hh}:${map.minute}`
+              : `${dateStr}, ${hh}:${map.minute}`;
+          }
+
+          // Strict MDY + 12-hour order while respecting Locale month name & AM/PM
+          const parts = new Intl.DateTimeFormat(loc, {
+            timeZone: tz,
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true
+          }).formatToParts(d);
+          const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+          const dateStr = `${map.month} ${map.day}, ${map.year}`;
+          const period = map.dayPeriod ? ` ${map.dayPeriod}` : '';
+          if (mode === 'date') return dateStr;
+          if (mode === 'time') return `${map.hour}:${map.minute}:${map.second}${period}`;
+          return `${dateStr}, ${map.hour}:${map.minute}${period}`;
+        } catch (err) {
+          return d.toLocaleString();
+        }
+      }
+
+      // Override fmtWsDate (used by Workspaces, RBAC Invites, API Keys)
+      fmtWsDate = function (iso) {
+        return formatWithGeneralPrefs(iso, 'date');
+      };
+
+      // Hook dashboard renderers so Timezone / Locale / Date Format apply everywhere
+      const _cfgOrigRenderDataExplorer = renderDataExplorer;
+      renderDataExplorer = function () {
+        _cfgOrigRenderDataExplorer.apply(this, arguments);
+        document.querySelectorAll('#dataTableBody tr[data-record-id]').forEach((row) => {
+          const rec = dataRecords.find((r) => r.id === row.dataset.recordId);
+          if (rec && row.lastElementChild) {
+            row.lastElementChild.textContent = formatWithGeneralPrefs(rec.timestamp, 'datetime');
+          }
+        });
+      };
+
+      document.getElementById('dataTableBody')?.addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-record-id]');
+        if (!row) return;
+        const rec = dataRecords.find((r) => r.id === row.dataset.recordId);
+        const tsEl = document.getElementById('detailEventTimestamp');
+        if (rec && tsEl) tsEl.textContent = formatWithGeneralPrefs(rec.timestamp, 'datetime');
+      });
+
+      const _cfgOrigRenderApiLogs = renderApiLogs;
+      renderApiLogs = function () {
+        _cfgOrigRenderApiLogs.apply(this, arguments);
+        document.querySelectorAll('#apiLogsTableBody tr[data-log-id]').forEach((row) => {
+          const log = apiLogs.find((l) => l.id === row.dataset.logId);
+          if (log && row.children[1]) {
+            row.children[1].textContent = formatWithGeneralPrefs(log.time, 'datetime');
+          }
+        });
+      };
+
+      document.getElementById('apiLogsTableBody')?.addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-log-id]');
+        if (!row) return;
+        const log = apiLogs.find((l) => l.id === row.dataset.logId);
+        const box = document.getElementById('apiModalDiagnostics');
+        if (!log || !box) return;
+        const cards = box.querySelectorAll('.grid strong');
+        if (cards[3]) cards[3].textContent = formatWithGeneralPrefs(log.time, 'datetime');
+      });
+
+      const _cfgOrigRenderInfra = renderInfra;
+      renderInfra = function () {
+        _cfgOrigRenderInfra.apply(this, arguments);
+        const metaEl = document.getElementById('infraHealthMeta');
+        if (metaEl) {
+          const dotColor = infraAutoCheckEnabled ? 'bg-nexus-accent animate-pulse' : 'bg-slate-500';
+          metaEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span><span>Simulated cluster check: ${formatWithGeneralPrefs(infraLastCheckAt, 'time')} (${cfgState.general.timezone}) · Probe #${infraCheckCycle}</span>`;
+        }
+        document.querySelectorAll('#infraTableBody tr[data-service-id]').forEach((row) => {
+          const s = infraServices.find((item) => item.id === row.dataset.serviceId);
+          const sub = row.querySelector('td:first-child .font-mono');
+          if (s && sub) sub.textContent = `${s.id} · Checked ${formatWithGeneralPrefs(s.lastChecked, 'time')}`;
+        });
+        const sel = infraServices.find((item) => item.id === selectedInfraServiceId);
+        const checkedEl = document.getElementById('infraDetailChecked');
+        if (sel && checkedEl) checkedEl.textContent = formatWithGeneralPrefs(sel.lastChecked, 'time');
+        if (sel) {
+          const histRows = document.querySelectorAll('#infraLifecycleHistory > div');
+          sel.statusHistory.slice(0, 4).forEach((ev, i) => {
+            const tsSpan = histRows[i]?.querySelector('.font-mono');
+            if (tsSpan) tsSpan.textContent = formatWithGeneralPrefs(ev.at, 'time');
+          });
+        }
+      };
+
+      const _cfgOrigRenderIncidents = renderIncidents;
+      renderIncidents = function () {
+        _cfgOrigRenderIncidents.apply(this, arguments);
+        document.querySelectorAll('#incListContainer button[data-inc-id]').forEach((btn) => {
+          const inc = infraIncidents.find((i) => i.id === btn.dataset.incId);
+          const tsSpan = btn.querySelector('.font-mono.tabular-nums');
+          if (inc && tsSpan) tsSpan.textContent = formatWithGeneralPrefs(inc.createdAt, 'datetime');
+        });
+        const activeInc = infraIncidents.find((i) => i.id === selectedIncidentId);
+        if (activeInc) {
+          const cEl = document.getElementById('incDetailCreated');
+          const uEl = document.getElementById('incDetailUpdated');
+          const rEl = document.getElementById('incDetailResolved');
+          if (cEl) cEl.textContent = formatWithGeneralPrefs(activeInc.createdAt, 'datetime');
+          if (uEl) uEl.textContent = formatWithGeneralPrefs(activeInc.updatedAt, 'datetime');
+          if (rEl && activeInc.resolvedAt) rEl.textContent = formatWithGeneralPrefs(activeInc.resolvedAt, 'datetime');
+
+          const ordered = [...activeInc.timeline].sort((a, b) => a.at - b.at).reverse();
+          const vis = incTimelineExpanded ? ordered : ordered.slice(0, 5);
+          document.querySelectorAll('#incTimelineList li').forEach((li, i) => {
+            const tsSpan = li.querySelector('.font-mono.tabular-nums');
+            if (vis[i] && tsSpan) tsSpan.textContent = formatWithGeneralPrefs(vis[i].at, 'datetime');
+          });
+        }
+      };
+
+      const _cfgOrigUpdateOverview = updateOverviewAndAnalytics;
+      updateOverviewAndAnalytics = function () {
+        _cfgOrigUpdateOverview.apply(this, arguments);
+        const updEl = document.getElementById('updatedAt');
+        if (updEl && !isInitialLoad) {
+          updEl.textContent = `Updated at ${formatWithGeneralPrefs(new Date(), 'time')}`;
+        }
+      };
+
+      // --- B. NOTIFICATION FLOW (LOGIN ALERTS & MAINTENANCE NOTICES) ---
+      const _cfgOrigBuildEvents = buildConsolidatedEvents;
+      buildConsolidatedEvents = function () {
+        const events = _cfgOrigBuildEvents.apply(this, arguments);
+        const list = Array.isArray(cfgState.account.notifications) ? cfgState.account.notifications : [];
+        list.forEach((n) => {
+          if (n.kind === 'login' && !cfgState.account.loginAlerts) return;
+          if (n.kind === 'maintenance' && !cfgState.account.maintNotices) return;
+          events.push({
+            source: 'account',
+            sourceLabel: n.kind === 'login' ? 'Account · Login Alert' : 'Account · Maintenance',
+            tone: n.kind === 'login' ? 'amber' : 'blue',
+            title: n.title,
+            detail: n.detail,
+            at: new Date(n.at),
+            page: 'settings'
+          });
+        });
+        return events.sort((a, b) => b.at - a.at);
+      };
+
+      const _cfgOrigRenderOps = renderOpsConsolidatedView;
+      renderOpsConsolidatedView = function () {
+        _cfgOrigRenderOps.apply(this, arguments);
+        const syncEl = document.getElementById('opsLastSync');
+        if (syncEl) {
+          syncEl.textContent = cfgState.general.autoSync
+            ? `Synced ${formatWithGeneralPrefs(new Date(), 'time')} · ${cfgState.general.timezone}`
+            : `Telemetry paused · ${formatWithGeneralPrefs(new Date(), 'time')}`;
+        }
+        const allEv = buildConsolidatedEvents();
+        const filteredEv = allEv.filter((ev) => opsEventFilter === 'all' || ev.source === opsEventFilter);
+        const visEv = opsEventsExpanded ? filteredEv.slice(0, 24) : filteredEv.slice(0, 6);
+        document.querySelectorAll('#opsEventsList li').forEach((li, idx) => {
+          const tsSpan = li.querySelector('.font-mono.tabular-nums');
+          if (visEv[idx] && tsSpan) tsSpan.textContent = formatWithGeneralPrefs(visEv[idx].at, 'datetime');
+        });
+      };
+
+      function emitAccountNotification(kind, title, detail) {
+        const isEnabled = kind === 'login' ? cfgState.account.loginAlerts : cfgState.account.maintNotices;
+        if (!isEnabled) {
+          const label = kind === 'login' ? 'Login Alerts' : 'Maintenance Notices';
+          showToast(`${label} are turned OFF — notification suppressed`, 'error');
+          return false;
+        }
+        if (!Array.isArray(cfgState.account.notifications)) cfgState.account.notifications = [];
+        cfgState.account.notifications.unshift({
+          id: `ACC-NOTIF-${Date.now().toString().slice(-4)}`,
+          kind,
+          title,
+          detail,
+          at: new Date().toISOString()
+        });
+        if (cfgState.account.notifications.length > 10) cfgState.account.notifications.length = 10;
+        saveExtendedSettings();
+        renderAccountNotificationFlowBox();
+        renderOpsConsolidatedView();
+        showToast(`${kind === 'login' ? 'Login alert' : 'Maintenance notice'} sent to ${cfgState.account.recoveryEmail}`);
+        return true;
+      }
+
+      function renderAccountNotificationFlowBox() {
+        const accSection = document.getElementById('cfgAccountSection');
+        if (!accSection) return;
+        let box = document.getElementById('cfgAccountNotifFlow');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'cfgAccountNotifFlow';
+          box.className = 'mt-5 pt-4 border-t border-nexus-border space-y-2.5';
+          accSection.appendChild(box);
+          box.addEventListener('click', (e) => {
+            if (e.target.closest('#cfgTestLoginAlertBtn')) {
+              emitAccountNotification(
+                'login',
+                'Simulated new device sign-in detected (Desktop Safari)',
+                `Alert routed to ${cfgState.account.recoveryEmail} & Overview Operational Events.`
+              );
+              return;
+            }
+            if (e.target.closest('#cfgTestMaintNoticeBtn')) {
+              emitAccountNotification(
+                'maintenance',
+                'Platform maintenance notice: API Gateway upgrade',
+                `Advance notice dispatched to ${cfgState.account.recoveryEmail} & Overview Operational Events.`
+              );
+            }
+          });
+        }
+
+        const activeNotifs = (cfgState.account.notifications || []).filter((n) =>
+          (n.kind === 'login' && cfgState.account.loginAlerts) ||
+          (n.kind === 'maintenance' && cfgState.account.maintNotices)
+        );
+        box.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-bold tracking-[1.6px] text-nexus-muted uppercase">NOTIFICATION FLOW · LIVE SYNCED</div>
+              <p class="text-[11px] text-nexus-muted mt-0.5">Active notices route directly to Overview Operational Events &amp; ${escapeHtml(cfgState.account.recoveryEmail)}.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="cfgTestLoginAlertBtn" type="button" class="h-7 px-2.5 rounded-lg bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-[10px] font-semibold text-nexus-amber transition">Test Login Alert</button>
+              <button id="cfgTestMaintNoticeBtn" type="button" class="h-7 px-2.5 rounded-lg bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-[10px] font-semibold text-nexus-blue transition">Test Maintenance</button>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            ${activeNotifs.length
+              ? activeNotifs.slice(0, 3).map((n) => `
+                  <div class="p-2.5 rounded-xl bg-nexus-raised border border-nexus-border flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
+                    <span class="text-nexus-text"><strong class="${n.kind === 'login' ? 'text-nexus-amber' : 'text-nexus-blue'}">${n.kind === 'login' ? 'Login Alert' : 'Maintenance'}:</strong> ${escapeHtml(n.title)}</span>
+                    <span class="font-mono text-[10px] text-nexus-muted tabular-nums shrink-0">${formatWithGeneralPrefs(n.at, 'datetime')}</span>
+                  </div>`).join('')
+              : '<div class="p-3 rounded-xl bg-nexus-raised/50 border border-nexus-border text-xs text-nexus-muted">All account notifications are currently muted.</div>'}
+          </div>
+        `;
+      }
+
+      // --- C. LIVE TELEMETRY SYNC <-> INFRASTRUCTURE POLLING ---
+      function applyTelemetrySyncState(enabled) {
+        if (isSyncingTelemetryFlag) return;
+        isSyncingTelemetryFlag = true;
+        try {
+          cfgState.general.autoSync = Boolean(enabled);
+          infraAutoCheckEnabled = Boolean(enabled);
+          const toggleEl = document.getElementById('cfgAutoSyncToggle');
+          if (toggleEl) toggleEl.checked = Boolean(enabled);
+          syncInfraAutoCheck();
+          renderOpsConsolidatedView();
+        } finally {
+          isSyncingTelemetryFlag = false;
+        }
+      }
+
+      // Keep General toggle synced when Infrastructure's Auto-Check button is clicked
+      document.getElementById('infraAutoCheckBtn')?.addEventListener('click', () => {
+        if (isSyncingTelemetryFlag) return;
+        cfgState.general.autoSync = Boolean(infraAutoCheckEnabled);
+        const toggleEl = document.getElementById('cfgAutoSyncToggle');
+        if (toggleEl) toggleEl.checked = Boolean(infraAutoCheckEnabled);
+        saveExtendedSettings();
+        renderOpsConsolidatedView();
+      });
+
+      // --- D. PAUSE ACCOUNT REAL ACCESS RESTRICTION ---
+      function ensurePausedBanner() {
+        const mainEl = document.querySelector('main');
+        if (!mainEl) return null;
+        let banner = document.getElementById('cfgPausedBanner');
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.id = 'cfgPausedBanner';
+          banner.setAttribute('role', 'alert');
+          banner.className = 'hidden mb-5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-nexus-amber flex-col sm:flex-row sm:items-center justify-between gap-3';
+          banner.innerHTML = `
+            <div class="min-w-0">
+              <strong class="block text-xs sm:text-sm font-bold">⚠ Account Paused — Read-Only Restriction Active</strong>
+              <p class="text-[11px] opacity-90 mt-0.5">All workspace edits, role changes, incidents, API key mutations, and settings changes are blocked until you reactivate your account.</p>
+            </div>
+            <button id="cfgBannerReactivateBtn" type="button" class="h-9 px-4 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition shrink-0">Reactivate Account</button>
+          `;
+          mainEl.prepend(banner);
+          banner.querySelector('#cfgBannerReactivateBtn')?.addEventListener('click', () => {
+            cfgState.account.status = 'Active';
+            applyAccountPauseState();
+            renderAllExtendedSettings();
+            if (saveExtendedSettings()) showToast('Account reactivated — full access restored');
+            else showToast('Save failed: browser storage unavailable', 'error');
+          });
+        }
+        return banner;
+      }
+
+      function applyAccountPauseState() {
+        ensurePausedBanner();
+        const isPaused = cfgState.account.status === 'Paused';
+        document.body.classList.toggle('account-paused', isPaused);
+      }
+
+      const PAUSED_BLOCKED_SELECTOR = [
+        '#incOpenCreateBtn', '#incDetailEditBtn', '#incAdvanceStatusBtn', '#incResetDataBtn', '#incWorkflowStages button',
+        '#infraLifecycleControls button', '#infraRunCheckBtn', '#infraProbeSingleBtn', '#infraAutoCheckBtn',
+        '#aiToggleModelButton', '#aiSaveModelConfig', 'button[data-provider-toggle]',
+        '#openInviteModalBtn', '#rbacApplyRoleBtn', '#rbacRemoveMemberBtn', '#rbacStatusActions button',
+        '#rbacInviteList button[data-inv-accept]', '#rbacInviteList button[data-inv-resend]',
+        '#rbacInviteList button[data-inv-expire]', '#rbacInviteList button[data-inv-revoke]',
+        '#rbacMatrixBody button', '#rbacResetMatrixBtn',
+        '#wsOpenCreateBtn', '#wsResetDataBtn', 'button[data-ws-switch]', 'button[data-ws-edit]', 'button[data-ws-toggle]',
+        '#saveSettingsBtn', '#regenApiKeyBtn',
+        '#cfgRevokeAllSessionsBtn', 'button[data-cfg-revoke-session]',
+        'button[data-cfg-key-rotate]', 'button[data-cfg-key-revoke]', 'button[data-cfg-key-delete]',
+        '#cfgThemeBtns button', '#cfgAccentBtns button', '#cfgDensityBtns button', '#cfgResetAppearanceBtn',
+        '#cfgTestLoginAlertBtn', '#cfgTestMaintNoticeBtn'
+      ].join(', ');
+
+      // Capture-phase access guards when Account is Paused
+      document.addEventListener('submit', (e) => {
+        if (cfgState.account.status !== 'Paused') return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        showToast('Account is paused — reactivate your account to save changes', 'error');
+      }, true);
+
+      document.addEventListener('click', (e) => {
+        if (cfgState.account.status !== 'Paused') return;
+        if (e.target.closest('#cfgToggleAccountStatusBtn, #cfgBannerReactivateBtn')) return;
+        const blockedBtn = e.target.closest(PAUSED_BLOCKED_SELECTOR);
+        const blockedToggle = e.target.closest('#page-settings .toggle-checkbox, #page-settings label:has(.toggle-checkbox)');
+        if (blockedBtn || blockedToggle) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          showToast('Account is paused — reactivate your account to make changes', 'error');
+        }
+      }, true);
+
+      // --- E. CLIPBOARD COPY FIXES FOR EXISTING BUTTONS (SECTION 9 & SECTION 13) ---
+      document.getElementById('copyApiKeyBtn')?.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const ok = await copyTextReliably(settingsApiKeyInput ? settingsApiKeyInput.value : '');
+        if (ok) showToast('API key copied to clipboard');
+        else showToast('Copy failed: clipboard access unavailable', 'error');
+      }, true);
+
+      document.getElementById('rbacInviteList')?.addEventListener('click', async (e) => {
+        const copyBtn = e.target.closest('button[data-inv-copy]');
+        if (!copyBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const m = teamMembers.find((item) => item.email === copyBtn.dataset.invCopy);
+        if (!m) return;
+        if (m.status === 'Expired' || isInviteExpired(m)) {
+          renderTeam();
+          showToast('Expired invite link cannot be copied — renew first', 'error');
+          return;
+        }
+        const ws = getActiveWorkspace();
+        const url = `https://nexuscore.app/invite?ws=${encodeURIComponent(ws?.id || 'ws')}&token=${encodeURIComponent(m.inviteToken || 'inv_demo')}`;
+        const ok = await copyTextReliably(url);
+        if (ok) showToast(`Invite link copied for ${m.name}`);
+        else showToast('Copy failed: clipboard access unavailable', 'error');
+      }, true);
+
+      // --- F. RENDERERS FOR EXTENDED SETTINGS ---
+      function cfgStatusPill(status) {
+        if (status === 'Active' || status === 'Enabled' || status === 'Current') {
+          return `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-nexus-accent text-[10px] font-bold">${escapeHtml(status)}</span>`;
+        }
+        if (status === 'Paused' || status === 'Staging') {
+          return `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-nexus-amber text-[10px] font-bold">${escapeHtml(status)}</span>`;
+        }
+        return `<span class="px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-nexus-danger text-[10px] font-bold">${escapeHtml(status)}</span>`;
+      }
+
+      function applyAppearanceToDOM() {
+        const { theme, accent, density, reduceMotion } = cfgState.appearance;
+        document.body.classList.remove('theme-midnight', 'theme-light', 'accent-blue', 'accent-purple', 'accent-amber', 'density-compact', 'motion-reduced');
+        if (theme === 'midnight') document.body.classList.add('theme-midnight');
+        if (theme === 'light') document.body.classList.add('theme-light');
+        if (accent === 'blue') document.body.classList.add('accent-blue');
+        if (accent === 'purple') document.body.classList.add('accent-purple');
+        if (accent === 'amber') document.body.classList.add('accent-amber');
+        if (density === 'compact') document.body.classList.add('density-compact');
+        if (reduceMotion) document.body.classList.add('motion-reduced');
+
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute('content', theme === 'light' ? '#f3f6fb' : (theme === 'midnight' ? '#050816' : '#080b12'));
+        }
+
+        document.querySelectorAll('#cfgThemeBtns button[data-cfg-theme]').forEach((b) => {
+          const act = b.dataset.cfgTheme === theme;
+          b.setAttribute('aria-pressed', String(act));
+          b.className = act
+            ? 'p-3 rounded-xl border text-left transition bg-nexus-accent/10 border-nexus-accent/50'
+            : 'p-3 rounded-xl border text-left transition bg-nexus-raised hover:bg-[#1a2535] border-nexus-border';
+        });
+        document.querySelectorAll('#cfgAccentBtns button[data-cfg-accent]').forEach((b) => {
+          const act = b.dataset.cfgAccent === accent;
+          b.setAttribute('aria-pressed', String(act));
+          b.className = act
+            ? 'h-8 px-3 rounded-lg border border-nexus-accent bg-nexus-accent/15 text-xs font-semibold text-nexus-text inline-flex items-center gap-1.5 transition'
+            : 'h-8 px-3 rounded-lg border border-nexus-border bg-nexus-raised text-xs font-semibold text-nexus-muted inline-flex items-center gap-1.5 transition';
+        });
+        document.querySelectorAll('#cfgDensityBtns button[data-cfg-density]').forEach((b) => {
+          const act = b.dataset.cfgDensity === density;
+          b.setAttribute('aria-pressed', String(act));
+          b.className = act
+            ? 'h-8 px-3 rounded-lg border border-nexus-accent bg-nexus-accent/15 text-xs font-semibold text-nexus-accent transition'
+            : 'h-8 px-3 rounded-lg border border-nexus-border bg-nexus-raised text-xs font-semibold text-nexus-muted transition';
+        });
+        const motEl = document.getElementById('cfgReduceMotionToggle');
+        if (motEl) motEl.checked = Boolean(reduceMotion);
+      }
+
+      function renderProfileUI() {
+        const p = cfgState.profile;
+        const initials = String(p.name || 'A').split(/\s+/).slice(0, 2).map((s) => s[0] || '').join('').toUpperCase() || 'A';
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+
+        setVal('cfgProfileName', p.name);
+        setVal('cfgProfileHandle', p.handle);
+        setVal('cfgProfileEmail', p.email);
+        setVal('cfgProfileTitle', p.title);
+        setVal('cfgProfileBio', p.bio);
+
+        setTxt('cfgProfilePreviewAvatar', initials);
+        setTxt('cfgProfilePreviewName', p.name);
+        setTxt('cfgProfilePreviewHandle', p.handle);
+        setTxt('cfgProfilePreviewMeta', `${p.title} · ${p.email}`);
+
+        if (topbarAvatarEl) {
+          topbarAvatarEl.textContent = initials.slice(0, 1);
+          topbarAvatarEl.setAttribute('title', `${p.name} · ${p.title}`);
+        }
+      }
+
+      function renderSecurityUI() {
+        const sec = cfgState.security;
+        const t2fa = document.getElementById('cfg2faToggle');
+        const tSso = document.getElementById('cfgSsoToggle');
+        const timeoutEl = document.getElementById('cfgSessionTimeout');
+        const ipEl = document.getElementById('cfgIpAllowlist');
+        if (t2fa) t2fa.checked = Boolean(sec.twoFactor);
+        if (tSso) tSso.checked = Boolean(sec.enforceSso);
+        if (timeoutEl) timeoutEl.value = sec.sessionTimeout || '30m';
+        if (ipEl) ipEl.value = sec.ipAllowlist || '';
+
+        const badgeEl = document.getElementById('cfg2faStatusBadge');
+        if (badgeEl) badgeEl.innerHTML = cfgStatusPill(sec.twoFactor ? 'Enabled' : 'Disabled');
+
+        const listEl = document.getElementById('cfgSessionsList');
+        if (listEl) {
+          listEl.innerHTML = sec.sessions.length
+            ? sec.sessions.map((s) => `
+                <div class="p-3 rounded-xl bg-nexus-raised border border-nexus-border flex flex-wrap items-center justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <strong class="text-xs text-nexus-text">${escapeHtml(s.device)}</strong>
+                      ${s.current ? cfgStatusPill('Current') : ''}
+                    </div>
+                    <div class="text-[11px] text-nexus-muted mt-0.5">${escapeHtml(s.location)} · ${escapeHtml(s.lastSeen)}</div>
+                  </div>
+                  ${s.current
+                    ? '<span class="text-[10px] font-mono text-nexus-muted">Active session</span>'
+                    : `<button type="button" data-cfg-revoke-session="${escapeHtml(s.id)}" class="h-7 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-nexus-danger text-[10px] font-semibold transition">Revoke</button>`}
+                </div>`).join('')
+            : '<div class="p-4 rounded-xl bg-nexus-raised/50 border border-nexus-border text-center text-xs text-nexus-muted">No active sessions.</div>';
+        }
+
+        const revokeAllBtn = document.getElementById('cfgRevokeAllSessionsBtn');
+        if (revokeAllBtn) {
+          const others = sec.sessions.filter((s) => !s.current).length;
+          revokeAllBtn.disabled = others === 0;
+          revokeAllBtn.classList.toggle('opacity-40', others === 0);
+          revokeAllBtn.classList.toggle('cursor-not-allowed', others === 0);
+        }
+      }
+
+      function renderApiConfigUI() {
+        const listEl = document.getElementById('cfgApiKeysList');
+        const sumEl = document.getElementById('cfgApiKeysSummary');
+        const filterVal = document.getElementById('cfgApiKeyStatusFilter')?.value || 'all';
+        if (!listEl) return;
+
+        const activeCount = cfgState.apiKeys.filter((k) => k.status === 'Active').length;
+        const revokedCount = cfgState.apiKeys.length - activeCount;
+        if (sumEl) sumEl.textContent = `${activeCount} active · ${revokedCount} revoked`;
+
+        const visible = cfgState.apiKeys.filter((k) => filterVal === 'all' || k.status === filterVal);
+        listEl.innerHTML = visible.length
+          ? visible.map((k) => {
+              const isRevoked = k.status === 'Revoked';
+              const envCls = k.env === 'Production'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-nexus-accent'
+                : (k.env === 'Staging' ? 'bg-amber-500/10 border-amber-500/30 text-nexus-amber' : 'bg-blue-500/10 border-blue-500/30 text-nexus-blue');
+              const scopesHtml = (k.scopes || []).map((sc) =>
+                `<span class="px-2 py-0.5 rounded-md bg-nexus-bg border border-nexus-border font-mono text-[10px] text-slate-300">${escapeHtml(sc)}</span>`
+              ).join('');
+              return `
+                <article class="p-3.5 rounded-xl border ${isRevoked ? 'bg-rose-500/5 border-rose-500/30' : 'bg-nexus-raised border-nexus-border'} space-y-2.5">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <strong class="text-xs sm:text-sm text-nexus-text">${escapeHtml(k.name)}</strong>
+                        <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ${envCls}">${escapeHtml(k.env)}</span>
+                        ${cfgStatusPill(k.status)}
+                      </div>
+                      <div class="font-mono text-[11px] mt-1 ${isRevoked ? 'text-nexus-danger line-through' : 'text-nexus-accent'}">${escapeHtml(k.maskedKey)}</div>
+                    </div>
+                    <div class="text-[10px] font-mono text-nexus-muted tabular-nums">Created ${fmtWsDate(k.createdAt)} · Used ${escapeHtml(k.lastUsed)}</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">${scopesHtml}</div>
+                  <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-nexus-border/60">
+                    <button type="button" data-cfg-key-copy="${escapeHtml(k.id)}" ${isRevoked ? 'disabled' : ''} class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-[#1d293a] border border-nexus-border text-nexus-text font-semibold text-[10px] transition ${isRevoked ? 'opacity-35 cursor-not-allowed' : ''}">Copy</button>
+                    <button type="button" data-cfg-key-rotate="${escapeHtml(k.id)}" ${isRevoked ? 'disabled' : ''} class="h-7 px-2.5 rounded-lg bg-nexus-panel hover:bg-[#1d293a] border border-nexus-border text-nexus-blue font-semibold text-[10px] transition ${isRevoked ? 'opacity-35 cursor-not-allowed' : ''}">Rotate</button>
+                    ${isRevoked
+                      ? `<button type="button" data-cfg-key-delete="${escapeHtml(k.id)}" class="h-7 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-nexus-danger font-semibold text-[10px] transition">Delete</button>`
+                      : `<button type="button" data-cfg-key-revoke="${escapeHtml(k.id)}" class="h-7 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-nexus-danger font-semibold text-[10px] transition">Revoke Key</button>`}
+                  </div>
+                </article>`;
+            }).join('')
+          : '<div class="p-5 rounded-xl bg-nexus-raised/50 border border-nexus-border text-center text-xs text-nexus-muted">No API keys match this status filter.</div>';
+      }
+
+      function refreshAllDateFormattedViews() {
+        renderDataExplorer();
+        renderApiLogs();
+        renderInfra();
+        renderIncidents();
+        renderWorkspaces();
+        renderTeam();
+        renderApiConfigUI();
+        renderAccountNotificationFlowBox();
+        renderOpsConsolidatedView();
+      }
+
+      function renderAllExtendedSettings() {
+        const g = cfgState.general;
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+        setVal('cfgTimezone', g.timezone);
+        setVal('cfgLocale', g.locale);
+        setVal('cfgDateFormat', g.dateFormat);
+        setVal('cfgDefaultPage', g.defaultPage);
+        const autoSyncEl = document.getElementById('cfgAutoSyncToggle');
+        if (autoSyncEl) autoSyncEl.checked = Boolean(g.autoSync);
+
+        const a = cfgState.account;
+        setVal('cfgRecoveryEmail', a.recoveryEmail);
+        setVal('cfgAccountOrgType', a.orgType);
+        const lAlert = document.getElementById('cfgLoginAlertToggle');
+        const mNotice = document.getElementById('cfgMaintNoticeToggle');
+        if (lAlert) lAlert.checked = Boolean(a.loginAlerts);
+        if (mNotice) mNotice.checked = Boolean(a.maintNotices);
+        const accBadge = document.getElementById('cfgAccountStatusBadge');
+        if (accBadge) accBadge.innerHTML = cfgStatusPill(a.status);
+        const accToggleBtn = document.getElementById('cfgToggleAccountStatusBtn');
+        if (accToggleBtn) {
+          accToggleBtn.textContent = a.status === 'Active' ? 'Pause Account' : 'Reactivate Account';
+          accToggleBtn.className = a.status === 'Active'
+            ? 'h-9 px-3.5 rounded-xl bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border text-nexus-amber font-semibold text-xs transition'
+            : 'h-9 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-nexus-accent font-semibold text-xs transition';
+        }
+
+        applyAccountPauseState();
+        renderAccountNotificationFlowBox();
+        renderProfileUI();
+        applyAppearanceToDOM();
+        renderSecurityUI();
+        renderApiConfigUI();
+      }
+
+      // Quick Jump Buttons
+      document.getElementById('cfgSettingsSuite')?.addEventListener('click', (e) => {
+        const jump = e.target.closest('button[data-cfg-scroll]');
+        if (!jump) return;
+        const target = document.getElementById(jump.dataset.cfgScroll);
+        if (target) target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      });
+
+      // 1. General Settings (Instant Polling Control + Global Date/Time Apply)
+      document.getElementById('cfgAutoSyncToggle')?.addEventListener('change', (e) => {
+        const nextVal = Boolean(e.target.checked);
+        applyTelemetrySyncState(nextVal);
+        if (saveExtendedSettings()) {
+          showToast(nextVal ? 'Live telemetry polling resumed (10s)' : 'Live telemetry polling paused');
+        } else {
+          showToast('Save failed: browser storage unavailable', 'error');
+        }
+      });
+
+      document.getElementById('cfgGeneralForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        cfgState.general = {
+          timezone: document.getElementById('cfgTimezone').value,
+          locale: document.getElementById('cfgLocale').value,
+          dateFormat: document.getElementById('cfgDateFormat').value,
+          defaultPage: document.getElementById('cfgDefaultPage').value,
+          autoSync: Boolean(document.getElementById('cfgAutoSyncToggle')?.checked)
+        };
+        applyTelemetrySyncState(cfgState.general.autoSync);
+        refreshAllDateFormattedViews();
+        if (saveExtendedSettings()) showToast(`General settings applied (${cfgState.general.timezone})`);
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      // 2. Account Settings Submit & Pause Account Restriction Toggle
+      document.getElementById('cfgAccountForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        cfgState.account.recoveryEmail = document.getElementById('cfgRecoveryEmail').value.trim();
+        cfgState.account.orgType = document.getElementById('cfgAccountOrgType').value;
+        cfgState.account.loginAlerts = Boolean(document.getElementById('cfgLoginAlertToggle')?.checked);
+        cfgState.account.maintNotices = Boolean(document.getElementById('cfgMaintNoticeToggle')?.checked);
+        renderAccountNotificationFlowBox();
+        renderOpsConsolidatedView();
+        if (saveExtendedSettings()) showToast('Account settings & notification routing saved');
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      document.getElementById('cfgToggleAccountStatusBtn')?.addEventListener('click', () => {
+        cfgState.account.status = cfgState.account.status === 'Active' ? 'Paused' : 'Active';
+        renderAllExtendedSettings();
+        if (saveExtendedSettings()) {
+          showToast(
+            cfgState.account.status === 'Paused'
+              ? 'Account paused — workspace switched to read-only restriction'
+              : 'Account reactivated — full access restored',
+            cfgState.account.status === 'Paused' ? 'error' : 'success'
+          );
+        } else {
+          showToast('Save failed: browser storage unavailable', 'error');
+        }
+      });
+
+      // 3. Profile Settings Submit
+      document.getElementById('cfgProfileForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('cfgProfileName').value.trim();
+        const handle = document.getElementById('cfgProfileHandle').value.trim();
+        const email = document.getElementById('cfgProfileEmail').value.trim();
+        const title = document.getElementById('cfgProfileTitle').value.trim();
+        const bio = document.getElementById('cfgProfileBio').value.trim();
+        if (!name || !email) return;
+        cfgState.profile = { name, handle: handle.startsWith('@') ? handle : `@${handle}`, email, title, bio };
+        renderProfileUI();
+        if (saveExtendedSettings()) showToast('User profile updated');
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      // 4. Appearance Controls (Instant Live Update)
+      document.getElementById('cfgThemeBtns')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-cfg-theme]');
+        if (!btn) return;
+        cfgState.appearance.theme = btn.dataset.cfgTheme;
+        applyAppearanceToDOM();
+        if (saveExtendedSettings()) showToast(`Theme changed to ${btn.dataset.cfgTheme}`);
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      document.getElementById('cfgAccentBtns')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-cfg-accent]');
+        if (!btn) return;
+        cfgState.appearance.accent = btn.dataset.cfgAccent;
+        applyAppearanceToDOM();
+        if (saveExtendedSettings()) showToast(`Accent color set to ${btn.dataset.cfgAccent}`);
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      document.getElementById('cfgDensityBtns')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-cfg-density]');
+        if (!btn) return;
+        cfgState.appearance.density = btn.dataset.cfgDensity;
+        applyAppearanceToDOM();
+        if (saveExtendedSettings()) showToast(`Interface density set to ${btn.dataset.cfgDensity}`);
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      document.getElementById('cfgReduceMotionToggle')?.addEventListener('change', (e) => {
+        cfgState.appearance.reduceMotion = Boolean(e.target.checked);
+        applyAppearanceToDOM();
+        if (saveExtendedSettings()) showToast(cfgState.appearance.reduceMotion ? 'Reduced motion enabled' : 'Standard animations restored');
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      document.getElementById('cfgResetAppearanceBtn')?.addEventListener('click', () => {
+        cfgState.appearance = createDefaultExtendedSettings().appearance;
+        applyAppearanceToDOM();
+        if (saveExtendedSettings()) showToast('Appearance restored to defaults');
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      // 5. Security Policy & Active Sessions (CIDR validation + Login Alert hook)
+      function isValidIpAllowlist(str) {
+        const trimmed = String(str || '').trim();
+        if (!trimmed) return true;
+        const cidrRe = /^(\d{1,3}\.){3}\d{1,3}(\/([0-9]|[1-2][0-9]|3[0-2]))?$/;
+        return trimmed.split(',').map((s) => s.trim()).filter(Boolean).every((entry) => {
+          if (!cidrRe.test(entry)) return false;
+          const ip = entry.split('/')[0];
+          return ip.split('.').every((oct) => Number(oct) >= 0 && Number(oct) <= 255);
+        });
+      }
+
+      document.getElementById('cfgSecurityForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const ipAllowlist = document.getElementById('cfgIpAllowlist').value.trim();
+        if (!isValidIpAllowlist(ipAllowlist)) {
+          showToast('Invalid IP/CIDR entry in allowlist (e.g., 10.0.0.0/8)', 'error');
+          document.getElementById('cfgIpAllowlist')?.focus();
+          return;
+        }
+        cfgState.security.twoFactor = Boolean(document.getElementById('cfg2faToggle')?.checked);
+        cfgState.security.enforceSso = Boolean(document.getElementById('cfgSsoToggle')?.checked);
+        cfgState.security.sessionTimeout = document.getElementById('cfgSessionTimeout').value;
+        cfgState.security.ipAllowlist = ipAllowlist;
+        renderSecurityUI();
+        if (saveExtendedSettings()) showToast('Security policy saved (enforcement in Phase 6)');
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      document.getElementById('cfgSessionsList')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-cfg-revoke-session]');
+        if (!btn) return;
+        const id = btn.dataset.cfgRevokeSession;
+        const idx = cfgState.security.sessions.findIndex((s) => s.id === id && !s.current);
+        if (idx === -1) return;
+        const removed = cfgState.security.sessions.splice(idx, 1)[0];
+        if (cfgState.account.loginAlerts) {
+          cfgState.account.notifications.unshift({
+            id: `ACC-NOTIF-${Date.now().toString().slice(-4)}`,
+            kind: 'login',
+            title: `Session revoked: ${removed.device}`,
+            detail: `Remote session from ${removed.location} terminated (simulated).`,
+            at: new Date().toISOString()
+          });
+          if (cfgState.account.notifications.length > 10) cfgState.account.notifications.length = 10;
+        }
+        renderSecurityUI();
+        renderAccountNotificationFlowBox();
+        renderOpsConsolidatedView();
+        if (saveExtendedSettings()) showToast(`Revoked session: ${removed.device}`);
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      const cfgRevokeAllBtn = document.getElementById('cfgRevokeAllSessionsBtn');
+      function disarmCfgRevokeAll() {
+        cfgRevokeAllArmed = false;
+        clearTimeout(cfgRevokeAllTimer);
+        if (cfgRevokeAllBtn) cfgRevokeAllBtn.textContent = 'Revoke Other Sessions';
+      }
+      cfgRevokeAllBtn?.addEventListener('click', () => {
+        if (!cfgRevokeAllArmed) {
+          cfgRevokeAllArmed = true;
+          cfgRevokeAllBtn.textContent = '⚠ Confirm Revoke All?';
+          showToast('Tap "Confirm Revoke All?" within 4s to sign out other devices');
+          clearTimeout(cfgRevokeAllTimer);
+          cfgRevokeAllTimer = setTimeout(disarmCfgRevokeAll, 4000);
+          return;
+        }
+        disarmCfgRevokeAll();
+        const revokedCount = cfgState.security.sessions.filter((s) => !s.current).length;
+        cfgState.security.sessions = cfgState.security.sessions.filter((s) => s.current);
+        if (cfgState.account.loginAlerts && revokedCount > 0) {
+          cfgState.account.notifications.unshift({
+            id: `ACC-NOTIF-${Date.now().toString().slice(-4)}`,
+            kind: 'login',
+            title: `Revoked ${revokedCount} other active device sessions`,
+            detail: 'All non-current workspace sessions terminated (simulated).',
+            at: new Date().toISOString()
+          });
+          if (cfgState.account.notifications.length > 10) cfgState.account.notifications.length = 10;
+        }
+        renderSecurityUI();
+        renderAccountNotificationFlowBox();
+        renderOpsConsolidatedView();
+        if (saveExtendedSettings()) showToast('All other sessions revoked');
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      // 6. API Configuration (Create · Reliable Copy · Rotate · Revoke · Delete)
+      document.getElementById('cfgCreateApiKeyForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = (document.getElementById('cfgNewKeyName')?.value || '').trim();
+        const env = document.getElementById('cfgNewKeyEnv')?.value || 'Production';
+        const scopes = Array.from(document.querySelectorAll('#cfgCreateApiKeyForm input[name="cfgKeyScope"]:checked')).map((c) => c.value);
+        if (!name) return;
+        if (!scopes.length) {
+          showToast('Select at least one API key scope', 'error');
+          return;
+        }
+        if (cfgState.apiKeys.some((k) => k.name.trim().toLowerCase() === name.toLowerCase())) {
+          showToast(`API key "${name}" already exists`, 'error');
+          return;
+        }
+        cfgState.apiKeys.unshift({
+          id: cfgGenerateUniqueApiKeyId(),
+          name,
+          env,
+          maskedKey: cfgMakeMaskedKey(env),
+          scopes,
+          status: 'Active',
+          createdAt: new Date().toISOString(),
+          lastUsed: 'Never used'
+        });
+        document.getElementById('cfgNewKeyName').value = '';
+        renderApiConfigUI();
+        if (saveExtendedSettings()) showToast(`API key "${name}" created (simulated)`);
+        else showToast('Save failed: browser storage unavailable', 'error');
+      });
+
+      document.getElementById('cfgApiKeyStatusFilter')?.addEventListener('change', renderApiConfigUI);
+
+      document.getElementById('cfgApiKeysList')?.addEventListener('click', async (e) => {
+        const copyBtn = e.target.closest('button[data-cfg-key-copy]');
+        if (copyBtn) {
+          const k = cfgState.apiKeys.find((item) => item.id === copyBtn.dataset.cfgKeyCopy && item.status === 'Active');
+          if (!k) return;
+          const ok = await copyTextReliably(k.maskedKey);
+          if (ok) showToast(`Copied masked key for "${k.name}"`);
+          else showToast('Copy failed: clipboard access unavailable', 'error');
+          return;
+        }
+        const rotBtn = e.target.closest('button[data-cfg-key-rotate]');
+        if (rotBtn) {
+          const k = cfgState.apiKeys.find((item) => item.id === rotBtn.dataset.cfgKeyRotate && item.status === 'Active');
+          if (!k) return;
+          k.maskedKey = cfgMakeMaskedKey(k.env);
+          k.lastUsed = 'Rotated just now';
+          renderApiConfigUI();
+          if (saveExtendedSettings()) showToast(`Rotated key "${k.name}" (simulated)`);
+          else showToast('Save failed: browser storage unavailable', 'error');
+          return;
+        }
+        const revBtn = e.target.closest('button[data-cfg-key-revoke]');
+        if (revBtn) {
+          const k = cfgState.apiKeys.find((item) => item.id === revBtn.dataset.cfgKeyRevoke && item.status === 'Active');
+          if (!k) return;
+          k.status = 'Revoked';
+          k.lastUsed = 'Revoked now';
+          renderApiConfigUI();
+          if (saveExtendedSettings()) showToast(`Revoked key "${k.name}" (simulated)`);
+          else showToast('Save failed: browser storage unavailable', 'error');
+          return;
+        }
+        const delBtn = e.target.closest('button[data-cfg-key-delete]');
+        if (delBtn) {
+          const idx = cfgState.apiKeys.findIndex((item) => item.id === delBtn.dataset.cfgKeyDelete && item.status === 'Revoked');
+          if (idx === -1) return;
+          const removed = cfgState.apiKeys.splice(idx, 1)[0];
+          renderApiConfigUI();
+          if (saveExtendedSettings()) showToast(`Deleted revoked key "${removed.name}"`);
+          else showToast('Save failed: browser storage unavailable', 'error');
+        }
+      });
+
+      // Initialize Extended Settings Suite
+      loadExtendedSettings();
+      renderAllExtendedSettings();
+      applyTelemetrySyncState(cfgState.general.autoSync);
+      refreshAllDateFormattedViews();
+      if (cfgState.general.defaultPage && cfgState.general.defaultPage !== 'overview') {
+        const defaultNavBtn = Array.from(navButtons).find((b) => b.dataset.page === cfgState.general.defaultPage);
+        if (defaultNavBtn) navigateTo(cfgState.general.defaultPage, defaultNavBtn);
+      }
+
+      // -------------------------------------------------------------------
+      // 15. AUDIT TRAIL MODULE (CENTRAL LOGGER · ACTOR · BEFORE/AFTER · PERSISTENCE)
+      // -------------------------------------------------------------------
+      const AUDIT_STORAGE_KEY = 'nexusCoreAuditTrail_v1';
+      const AUDIT_MAX_RECORDS = 250;
+
+      let auditLogs = [];
+      let auditSeqCounter = 1009;
+      let auditCurrentPage = 1;
+      let auditPageSize = 10;
+      let auditSortKey = 'timestamp';
+      let auditSortDir = 'desc';
+      let filteredAuditLogs = [];
+      let auditResetArmed = false;
+      let auditResetTimer = null;
+
+      function maskAuditSecret(val) {
+        const s = String(val || '').trim();
+        if (!s) return '[REDACTED]';
+        const prefixMatch = s.match(/^(nxc_(?:live|stg|dev)_)/i);
+        const prefix = prefixMatch ? prefixMatch[1] : '';
+        const tail = s.length >= 4 ? s.slice(-4) : '••••';
+        return `${prefix}••••••••••••${tail}`;
+      }
+
+      function auditSecretSig(val) {
+        let h = 0;
+        const s = String(val || '');
+        for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+        return `sig_${h >>> 0}`;
+      }
+
+      function getCurrentAuditActor() {
+        const p = cfgState?.profile || {};
+        const fallbackMember = teamMembers.find((m) => m.role === 'Owner' && m.status === 'Active')
+          || teamMembers.find((m) => m.status === 'Active')
+          || teamMembers[0];
+        const name = (p.name || fallbackMember?.name || 'Workspace User').trim();
+        const email = (p.email || fallbackMember?.email || 'unauthenticated@workspace.local').trim();
+        const matched = teamMembers.find(
+          (m) => m.email.trim().toLowerCase() === email.toLowerCase() || m.name.trim().toLowerCase() === name.toLowerCase()
+        );
+        const role = matched ? matched.role : (fallbackMember?.role || 'Viewer');
+        return { name, email, role, identityMode: 'Simulated (Phase 5)' };
+      }
+
+      function getCurrentAuditWorkspace() {
+        const ws = getActiveWorkspace();
+        return ws
+          ? { id: ws.id, name: ws.name }
+          : { id: 'ws_northstar_9f42a', name: 'Northstar Labs' };
+      }
+
+      function createDefaultAuditLogs() {
+        const now = Date.now();
+        const ws = { id: 'ws_northstar_9f42a', name: 'Northstar Labs' };
+        const owner = { name: 'Mohd Arif', email: 'arif@northstarlabs.io', role: 'Owner' };
+        const admin = { name: 'Sarah Jenkins', email: 'sarah@northstarlabs.io', role: 'Admin' };
+        return [
+          {
+            id: 'AUD-1008',
+            timestamp: new Date(now - 9 * 60000).toISOString(),
+            actor: owner,
+            workspace: ws,
+            actionType: 'Security Policy',
+            resource: 'Security',
+            resourceId: 'sec_policy',
+            summary: 'Verified Two-Factor Authentication (2FA) and CIDR IP Allowlist policy',
+            before: { twoFactor: false, sessionTimeout: '1h' },
+            after: { twoFactor: true, sessionTimeout: '30m' }
+          },
+          {
+            id: 'AUD-1007',
+            timestamp: new Date(now - 24 * 60000).toISOString(),
+            actor: owner,
+            workspace: ws,
+            actionType: 'Status Change',
+            resource: 'Incident',
+            resourceId: 'INC-1004',
+            summary: 'INC-1004 transitioned from Open to Investigating (Analytics Engine APAC)',
+            before: { status: 'Open', severity: 'Critical' },
+            after: { status: 'Investigating', severity: 'Critical' }
+          },
+          {
+            id: 'AUD-1006',
+            timestamp: new Date(now - 52 * 60000).toISOString(),
+            actor: admin,
+            workspace: ws,
+            actionType: 'Create',
+            resource: 'API Key',
+            resourceId: 'KEY-102',
+            summary: 'Created Staging API key "Analytics Ingestion Pipeline"',
+            before: null,
+            after: { name: 'Analytics Ingestion Pipeline', env: 'Staging', scopes: 'read:metrics, write:events', status: 'Active' }
+          },
+          {
+            id: 'AUD-1005',
+            timestamp: new Date(now - 2 * 3600000).toISOString(),
+            actor: owner,
+            workspace: ws,
+            actionType: 'Permission Change',
+            resource: 'Permissions',
+            resourceId: 'Manager:team',
+            summary: 'Updated Manager permission on Teams & Access module',
+            before: { 'Manager · Teams & Access': 'None' },
+            after: { 'Manager · Teams & Access': 'View' }
+          },
+          {
+            id: 'AUD-1004',
+            timestamp: new Date(now - 4 * 3600000).toISOString(),
+            actor: admin,
+            workspace: ws,
+            actionType: 'Invite',
+            resource: 'Invitation',
+            resourceId: 'daniel@northstarlabs.io',
+            summary: 'Invited Daniel Morales (daniel@northstarlabs.io) as Viewer',
+            before: null,
+            after: { name: 'Daniel Morales', email: 'daniel@northstarlabs.io', role: 'Viewer', status: 'Pending' }
+          },
+          {
+            id: 'AUD-1003',
+            timestamp: new Date(now - 7 * 3600000).toISOString(),
+            actor: owner,
+            workspace: { id: 'ws_atlas_4d81e', name: 'Atlas Core AI' },
+            actionType: 'Create',
+            resource: 'Workspace',
+            resourceId: 'ws_atlas_4d81e',
+            summary: 'Provisioned workspace "Atlas Core AI" in US-East (Virginia)',
+            before: null,
+            after: { name: 'Atlas Core AI', region: 'us-east-1', status: 'Active' }
+          },
+          {
+            id: 'AUD-1002',
+            timestamp: new Date(now - 16 * 3600000).toISOString(),
+            actor: owner,
+            workspace: ws,
+            actionType: 'Update',
+            resource: 'General Settings',
+            resourceId: 'general_prefs',
+            summary: 'Configured platform timezone and Live Telemetry Sync preference',
+            before: { timezone: 'UTC', autoSync: false },
+            after: { timezone: 'Asia/Kolkata', autoSync: true }
+          },
+          {
+            id: 'AUD-1001',
+            timestamp: new Date(now - 26 * 3600000).toISOString(),
+            actor: admin,
+            workspace: ws,
+            actionType: 'Revoke',
+            resource: 'API Key',
+            resourceId: 'KEY-103',
+            summary: 'Revoked legacy Development API key "Legacy Audit Export Script"',
+            before: { status: 'Active' },
+            after: { status: 'Revoked' }
+          }
+        ];
+      }
+
+      function saveAuditLogsToStorage() {
+        try {
+          localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify({
+            seq: auditSeqCounter,
+            logs: auditLogs
+          }));
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function restoreDefaultAuditLogs() {
+        auditLogs = createDefaultAuditLogs();
+        auditSeqCounter = 1009;
+        saveAuditLogsToStorage();
+      }
+
+      function loadAuditLogsFromStorage() {
+        try {
+          const raw = localStorage.getItem(AUDIT_STORAGE_KEY);
+          if (!raw) {
+            restoreDefaultAuditLogs();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.logs)) {
+            restoreDefaultAuditLogs();
+            return;
+          }
+          const valid = parsed.logs
+            .filter((item) => item && typeof item === 'object' && item.id && item.timestamp && !Number.isNaN(new Date(item.timestamp).getTime()))
+            .slice(0, AUDIT_MAX_RECORDS)
+            .map((item) => ({
+              id: String(item.id),
+              timestamp: new Date(item.timestamp).toISOString(),
+              actor: {
+                name: String(item.actor?.name || 'Unknown User'),
+                email: String(item.actor?.email || '—'),
+                role: String(item.actor?.role || 'Member'),
+                identityMode: String(item.actor?.identityMode || 'Simulated (Phase 5)')
+              },
+              workspace: {
+                id: String(item.workspace?.id || 'ws_unknown'),
+                name: String(item.workspace?.name || 'Unknown Workspace')
+              },
+              actionType: String(item.actionType || 'Update'),
+              resource: String(item.resource || 'System'),
+              resourceId: String(item.resourceId || '—'),
+              summary: String(item.summary || 'Administrative action recorded'),
+              before: item.before !== undefined ? item.before : null,
+              after: item.after !== undefined ? item.after : null
+            }));
+
+          if (parsed.logs.length > 0 && valid.length === 0) {
+            restoreDefaultAuditLogs();
+            return;
+          }
+          auditLogs = valid;
+          const maxNum = auditLogs.reduce((mx, ev) => {
+            const m = String(ev.id).match(/^AUD-(\d+)$/);
+            return m ? Math.max(mx, Number(m[1])) : mx;
+          }, 1000);
+          auditSeqCounter = Math.max(Number(parsed.seq) || 1009, maxNum + 1);
+          if (valid.length !== parsed.logs.length) saveAuditLogsToStorage();
+        } catch (err) {
+          restoreDefaultAuditLogs();
+        }
+      }
+
+      function nextAuditEventId() {
+        const existing = new Set(auditLogs.map((ev) => ev.id));
+        let seq = Math.max(Number(auditSeqCounter) || 1001, 1001);
+        let id = `AUD-${seq}`;
+        while (existing.has(id)) {
+          seq += 1;
+          id = `AUD-${seq}`;
+        }
+        auditSeqCounter = seq + 1;
+        return id;
+      }
+
+      // Central Shared Audit Logging Function
+      function recordAuditEvent({
+        actionType = 'Update',
+        resource = 'System',
+        resourceId = '—',
+        summary = '',
+        before = null,
+        after = null,
+        workspace = null,
+        actor = null
+      }) {
+        const entry = {
+          id: nextAuditEventId(),
+          timestamp: new Date().toISOString(),
+          actor: actor || getCurrentAuditActor(),
+          workspace: workspace || getCurrentAuditWorkspace(),
+          actionType,
+          resource,
+          resourceId: String(resourceId || '—'),
+          summary: String(summary || `${actionType} on ${resource}`),
+          before,
+          after
+        };
+        auditLogs.unshift(entry);
+        if (auditLogs.length > AUDIT_MAX_RECORDS) {
+          auditLogs.length = AUDIT_MAX_RECORDS;
+        }
+        saveAuditLogsToStorage();
+        renderAuditTrail();
+        return entry;
+      }
+
+      function auditActionBadge(actionType) {
+        if (['Create', 'Invite', 'Invite Accepted', 'Invite Renewed'].includes(actionType)) {
+          return `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-nexus-accent text-[10px] font-bold whitespace-nowrap">${escapeHtml(actionType)}</span>`;
+        }
+        if (['Delete', 'Revoke', 'Reset', 'Invite Expired'].includes(actionType)) {
+          return `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-nexus-danger text-[10px] font-bold whitespace-nowrap">${escapeHtml(actionType)}</span>`;
+        }
+        if (['Security Policy', 'Role Change', 'Permission Change', 'Status Change', 'Rotate'].includes(actionType)) {
+          return `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-nexus-amber text-[10px] font-bold whitespace-nowrap">${escapeHtml(actionType)}</span>`;
+        }
+        return `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/35 text-nexus-blue text-[10px] font-bold whitespace-nowrap">${escapeHtml(actionType)}</span>`;
+      }
+
+      function populateAuditDynamicFilters() {
+        const actorSel = document.getElementById('auditActorFilter');
+        const wsSel = document.getElementById('auditWorkspaceFilter');
+        if (actorSel) {
+          const cur = actorSel.value;
+          const actors = Array.from(new Set(auditLogs.map((e) => e.actor.name))).sort();
+          actorSel.innerHTML = '<option value="all">All Users</option>' +
+            actors.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+          if (cur === 'all' || actors.includes(cur)) actorSel.value = cur;
+        }
+        if (wsSel) {
+          const cur = wsSel.value;
+          const wsNames = Array.from(new Set([
+            ...wsList.map((w) => w.name),
+            ...auditLogs.map((e) => e.workspace.name)
+          ])).sort();
+          wsSel.innerHTML = '<option value="all">All Workspaces</option>' +
+            wsNames.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+          if (cur === 'all' || wsNames.includes(cur)) wsSel.value = cur;
+        }
+      }
+
+      function auditFormatDiffValue(val) {
+        if (val === undefined || val === null || val === '') return '—';
+        if (Array.isArray(val)) return val.length ? val.join(', ') : '[]';
+        if (typeof val === 'boolean') return val ? 'Enabled (true)' : 'Disabled (false)';
+        if (typeof val === 'object') return JSON.stringify(val);
+        return String(val);
+      }
+
+      function renderAuditTrail() {
+        const tbody = document.getElementById('auditTableBody');
+        if (!tbody) return;
+
+        populateAuditDynamicFilters();
+
+        // KPIs
+        const nowMs = Date.now();
+        const todayCount = auditLogs.filter((e) => (nowMs - new Date(e.timestamp).getTime()) <= 24 * 3600000).length;
+        const secResources = new Set(['Security', 'Security Session', 'Permissions', 'Member', 'Invitation', 'API Key', 'Account']);
+        const secCount = auditLogs.filter((e) => secResources.has(e.resource)).length;
+        const actorsCount = new Set(auditLogs.map((e) => e.actor.email || e.actor.name)).size;
+
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        setTxt('auditTotalCount', auditLogs.length);
+        setTxt('auditTodayCount', todayCount);
+        setTxt('auditSecurityCount', secCount);
+        setTxt('auditActorsCount', actorsCount);
+
+        // Filters
+        const q = (document.getElementById('auditSearchInput')?.value || '').trim().toLowerCase();
+        const actionF = document.getElementById('auditActionFilter')?.value || 'all';
+        const resourceF = document.getElementById('auditResourceFilter')?.value || 'all';
+        const actorF = document.getElementById('auditActorFilter')?.value || 'all';
+        const wsF = document.getElementById('auditWorkspaceFilter')?.value || 'all';
+        const dateFromVal = document.getElementById('auditDateFrom')?.value || '';
+        const dateToVal = document.getElementById('auditDateTo')?.value || '';
+
+        const parsedFrom = dateFromVal ? new Date(dateFromVal).getTime() : NaN;
+        const parsedTo = dateToVal ? new Date(dateToVal).getTime() : NaN;
+        const fromMs = Number.isNaN(parsedFrom) ? null : parsedFrom;
+        const toMs = Number.isNaN(parsedTo)
+          ? null
+          : (dateToVal.length === 16 ? parsedTo + 59999 : parsedTo);
+        const isInvalidRange = fromMs !== null && toMs !== null && fromMs > toMs;
+
+        filteredAuditLogs = auditLogs.filter((ev) => {
+          const evMs = new Date(ev.timestamp).getTime();
+          const blob = `${ev.id} ${ev.actor.name} ${ev.actor.email} ${ev.actor.role} ${ev.actionType} ${ev.resource} ${ev.resourceId} ${ev.workspace.name} ${ev.summary} ${JSON.stringify(ev.before)} ${JSON.stringify(ev.after)}`.toLowerCase();
+          const matchQ = !q || blob.includes(q);
+          const matchAction = actionF === 'all' || ev.actionType === actionF || (actionF === 'Invite' && ev.actionType.startsWith('Invite'));
+          const matchRes = resourceF === 'all' || ev.resource === resourceF;
+          const matchActor = actorF === 'all' || ev.actor.name === actorF;
+          const matchWs = wsF === 'all' || ev.workspace.name === wsF;
+          const matchFrom = fromMs === null || evMs >= fromMs;
+          const matchTo = toMs === null || evMs <= toMs;
+          return matchQ && matchAction && matchRes && matchActor && matchWs && matchFrom && matchTo;
+        });
+
+        // Sorting
+        filteredAuditLogs.sort((a, b) => {
+          let cmp = 0;
+          if (auditSortKey === 'timestamp') cmp = new Date(a.timestamp) - new Date(b.timestamp);
+          else if (auditSortKey === 'actor') cmp = a.actor.name.localeCompare(b.actor.name);
+          else if (auditSortKey === 'workspace') cmp = a.workspace.name.localeCompare(b.workspace.name);
+          else cmp = String(a[auditSortKey] || '').localeCompare(String(b[auditSortKey] || ''), undefined, { numeric: true });
+          return auditSortDir === 'asc' ? cmp : -cmp;
+        });
+
+        // Pagination
+        const total = filteredAuditLogs.length;
+        const totalPages = Math.max(1, Math.ceil(total / auditPageSize));
+        auditCurrentPage = Math.max(1, Math.min(auditCurrentPage, totalPages));
+        const start = (auditCurrentPage - 1) * auditPageSize;
+        const end = Math.min(start + auditPageSize, total);
+        const slice = filteredAuditLogs.slice(start, end);
+
+        const emptyMsg = isInvalidRange
+          ? 'Invalid date/time range: "From" is later than "To".'
+          : 'No matching audit records found.';
+
+        tbody.innerHTML = slice.length
+          ? slice.map((ev) => `
+              <tr class="hover:bg-white/[0.03] cursor-pointer transition" data-audit-id="${escapeHtml(ev.id)}" tabindex="0" role="button">
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <div class="font-mono text-[11px] text-nexus-text tabular-nums">${escapeHtml(formatWithGeneralPrefs(ev.timestamp, 'datetime'))}</div>
+                  <div class="font-mono text-[10px] text-nexus-accent mt-0.5">${escapeHtml(ev.id)}</div>
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <div class="font-semibold text-nexus-text">${escapeHtml(ev.actor.name)}</div>
+                  <div class="text-[10px] text-nexus-muted mt-0.5">${escapeHtml(ev.actor.role)} · ${escapeHtml(ev.actor.email)}</div>
+                </td>
+                <td class="px-4 py-3.5">${auditActionBadge(ev.actionType)}</td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <div class="font-medium text-nexus-text">${escapeHtml(ev.resource)}</div>
+                  <div class="font-mono text-[10px] text-nexus-muted mt-0.5 truncate max-w-[160px]">${escapeHtml(ev.resourceId)}</div>
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap text-nexus-muted">${escapeHtml(ev.workspace.name)}</td>
+                <td class="px-4 py-3.5 text-nexus-text max-w-[300px]">
+                  <div class="line-clamp-2 leading-snug">${escapeHtml(ev.summary)}</div>
+                </td>
+              </tr>`).join('')
+          : `<tr><td colspan="6" class="px-4 py-8 text-center text-nexus-muted">${emptyMsg}</td></tr>`;
+
+        setTxt('auditRecordCount', `${total} ${total === 1 ? 'record' : 'records'}`);
+        setTxt('auditPaginationInfo', total === 0 ? 'Showing 0–0 of 0 records' : `Showing ${start + 1}–${end} of ${total} records`);
+        setTxt('auditCurrentPageInfo', `Page ${auditCurrentPage} of ${totalPages}`);
+        const prevBtn = document.getElementById('auditPrevPageBtn');
+        const nextBtn = document.getElementById('auditNextPageBtn');
+        if (prevBtn) prevBtn.disabled = auditCurrentPage === 1;
+        if (nextBtn) nextBtn.disabled = auditCurrentPage === totalPages;
+
+        const resetBtn = document.getElementById('auditResetFiltersBtn');
+        if (resetBtn) {
+          resetBtn.disabled = !Boolean(q || actionF !== 'all' || resourceF !== 'all' || actorF !== 'all' || wsF !== 'all' || dateFromVal || dateToVal);
+        }
+      }
+
+      function openAuditDetailModal(auditId) {
+        const ev = auditLogs.find((item) => item.id === auditId);
+        if (!ev) return;
+
+        document.getElementById('auditModalId').textContent = ev.id;
+        document.getElementById('auditModalActionBadge').innerHTML = auditActionBadge(ev.actionType);
+        document.getElementById('auditModalResourceBadge').innerHTML = `<span class="px-2 py-0.5 rounded-full bg-nexus-raised border border-nexus-border text-[10px] font-semibold text-nexus-text">${escapeHtml(ev.resource)}</span>`;
+        document.getElementById('auditModalTitle').textContent = `${ev.actionType} · ${ev.resource}`;
+        document.getElementById('auditModalActor').textContent = `${ev.actor.name} (${ev.actor.role})`;
+        document.getElementById('auditModalActorEmail').textContent = `${ev.actor.email} · ${ev.actor.identityMode || 'Simulated (Phase 5)'}`;
+        document.getElementById('auditModalWorkspace').textContent = ev.workspace.name;
+        document.getElementById('auditModalWorkspaceId').textContent = ev.workspace.id;
+        document.getElementById('auditModalTarget').textContent = `${ev.resource} · ${ev.resourceId}`;
+        document.getElementById('auditModalTimestamp').textContent = formatWithGeneralPrefs(ev.timestamp, 'datetime');
+        document.getElementById('auditModalIso').textContent = ev.timestamp;
+        document.getElementById('auditModalSummary').textContent = ev.summary;
+
+        // Build field-by-field Before -> After diff rows
+        const beforeObj = (ev.before && typeof ev.before === 'object' && !Array.isArray(ev.before)) ? ev.before : {};
+        const afterObj = (ev.after && typeof ev.after === 'object' && !Array.isArray(ev.after)) ? ev.after : {};
+        const keys = Array.from(new Set([...Object.keys(beforeObj), ...Object.keys(afterObj)]));
+
+        const diffBody = document.getElementById('auditModalDiffBody');
+        document.getElementById('auditModalDiffCount').textContent = `${keys.length} ${keys.length === 1 ? 'field' : 'fields'}`;
+        diffBody.innerHTML = keys.length
+          ? keys.map((k) => {
+              const bVal = Object.prototype.hasOwnProperty.call(beforeObj, k) ? auditFormatDiffValue(beforeObj[k]) : '—';
+              const aVal = Object.prototype.hasOwnProperty.call(afterObj, k) ? auditFormatDiffValue(afterObj[k]) : '—';
+              return `
+                <tr>
+                  <td class="px-3.5 py-2.5 font-mono text-[11px] font-semibold text-nexus-text whitespace-nowrap">${escapeHtml(k)}</td>
+                  <td class="px-3.5 py-2.5 font-mono text-[11px] text-nexus-danger break-all">${escapeHtml(bVal)}</td>
+                  <td class="px-3.5 py-2.5 font-mono text-[11px] text-nexus-accent break-all">${escapeHtml(aVal)}</td>
+                </tr>`;
+            }).join('')
+          : '<tr><td colspan="3" class="px-3.5 py-4 text-center text-nexus-muted">No field-level diff recorded for this event.</td></tr>';
+
+        document.getElementById('auditModalBeforeJson').textContent = ev.before === null ? 'null (New Record)' : JSON.stringify(ev.before, null, 2);
+        document.getElementById('auditModalAfterJson').textContent = ev.after === null ? 'null (Removed)' : JSON.stringify(ev.after, null, 2);
+
+        openModal('auditDetailModal');
+      }
+
+      // --- AUTOMATIC CENTRAL CHANGE TRACKER (SNAPSHOT & DIFF ENGINE) ---
+      function takeAuditSnapshot() {
+        const ws = getCurrentAuditWorkspace();
+        const rbacMatrix = JSON.parse(JSON.stringify(getWorkspaceRbacState().matrix));
+        return {
+          activeWorkspaceId,
+          workspace: ws,
+          wsList: wsList.map((w) => ({ id: w.id, name: w.name, description: w.description, region: w.region, status: w.status })),
+          team: teamMembers.map((m) => ({
+            email: m.email,
+            name: m.name,
+            role: m.role,
+            status: m.status,
+            inviteToken: m.inviteToken || '',
+            expiresAt: m.expiresAt || ''
+          })),
+          matrix: rbacMatrix,
+          general: { ...cfgState.general },
+          account: {
+            status: cfgState.account.status,
+            recoveryEmail: cfgState.account.recoveryEmail,
+            orgType: cfgState.account.orgType,
+            loginAlerts: cfgState.account.loginAlerts,
+            maintNotices: cfgState.account.maintNotices
+          },
+          profile: { ...cfgState.profile },
+          appearance: { ...cfgState.appearance },
+          security: {
+            twoFactor: cfgState.security.twoFactor,
+            enforceSso: cfgState.security.enforceSso,
+            sessionTimeout: cfgState.security.sessionTimeout,
+            ipAllowlist: cfgState.security.ipAllowlist
+          },
+          sessions: cfgState.security.sessions.map((s) => ({ id: s.id, device: s.device, location: s.location, current: Boolean(s.current) })),
+          apiKeys: cfgState.apiKeys.map((k) => ({ id: k.id, name: k.name, env: k.env, maskedKey: maskAuditSecret(k.maskedKey), keySig: auditSecretSig(k.maskedKey), scopes: (k.scopes || []).join(', '), status: k.status })),
+          legacyNotifs: {
+            incidentAlerts: Boolean(document.getElementById('toggleIncidentAlerts')?.checked),
+            weeklyDigest: Boolean(document.getElementById('toggleWeeklyDigest')?.checked),
+            modelWarnings: Boolean(document.getElementById('toggleModelWarnings')?.checked)
+          },
+          legacyApiKeyMasked: maskAuditSecret(settingsApiKeyInput ? settingsApiKeyInput.value : ''),
+          legacyApiKeySig: auditSecretSig(settingsApiKeyInput ? settingsApiKeyInput.value : ''),
+          incidents: infraIncidents.map((i) => ({ id: i.id, title: i.title, severity: i.severity, status: i.status, serviceId: i.serviceId, timelineLen: (i.timeline || []).length })),
+          infra: infraServices.map((s) => ({ id: s.id, name: s.name, status: s.status })),
+          aiModels: aiModels.map((m) => ({ id: m.id, name: m.name, status: m.status, deployment: m.deployment, strategy: m.strategy })),
+          providers: { ...providerStatus }
+        };
+      }
+
+      function computeObjectDiff(prevObj, nextObj) {
+        const before = {};
+        const after = {};
+        const keys = Array.from(new Set([...Object.keys(prevObj || {}), ...Object.keys(nextObj || {})]));
+        keys.forEach((k) => {
+          if (JSON.stringify(prevObj[k]) !== JSON.stringify(nextObj[k])) {
+            before[k] = prevObj[k];
+            after[k] = nextObj[k];
+          }
+        });
+        return Object.keys(after).length ? { before, after } : null;
+      }
+
+      let lastAuditBaseline = null;
+      let pendingAuditTrigger = '';
+      let pendingAuditScheduled = false;
+
+      function processAuditDiff() {
+        const trigger = pendingAuditTrigger;
+        pendingAuditTrigger = '';
+        pendingAuditScheduled = false;
+
+        const prev = lastAuditBaseline;
+        const next = takeAuditSnapshot();
+        if (!prev) {
+          lastAuditBaseline = next;
+          return;
+        }
+        const preserveLegacy = trigger !== 'saveSettingsBtn'
+          && trigger !== 'wsResetDataBtn'
+          && prev.activeWorkspaceId === next.activeWorkspaceId;
+        if (preserveLegacy) {
+          next.legacyNotifs = { ...prev.legacyNotifs };
+        }
+        lastAuditBaseline = next;
+        // 0. Explicit Reset Buttons
+        if (trigger === 'wsResetDataBtn' && JSON.stringify(prev.wsList) !== JSON.stringify(next.wsList)) {
+          recordAuditEvent({
+            actionType: 'Reset',
+            resource: 'Workspace',
+            resourceId: 'all_workspaces',
+            summary: 'Reset all workspaces and workspace contexts to default state',
+            before: { workspaceCount: prev.wsList.length, activeWorkspace: prev.workspace.name },
+            after: { workspaceCount: next.wsList.length, activeWorkspace: next.workspace.name }
+          });
+          return;
+        }
+        if (trigger === 'incResetDataBtn' && JSON.stringify(prev.incidents) !== JSON.stringify(next.incidents)) {
+          recordAuditEvent({
+            actionType: 'Reset',
+            resource: 'Incident',
+            resourceId: 'all_incidents',
+            summary: 'Reset simulated incident records to default dataset',
+            before: { incidentCount: prev.incidents.length },
+            after: { incidentCount: next.incidents.length }
+          });
+          return;
+        }
+        if (trigger === 'rbacResetMatrixBtn' && JSON.stringify(prev.matrix) !== JSON.stringify(next.matrix)) {
+          recordAuditEvent({
+            actionType: 'Reset',
+            resource: 'Permissions',
+            resourceId: 'rbac_matrix',
+            summary: 'Restored Role Permission Matrix to default role policies',
+            before: { status: 'Custom Matrix' },
+            after: { status: 'Default 5-Role Matrix' }
+          });
+          return;
+        }
+
+        // 1. Workspaces (Create / Edit / Status Change / Switch)
+        const prevWsMap = Object.fromEntries(prev.wsList.map((w) => [w.id, w]));
+        next.wsList.forEach((w) => {
+          const oldW = prevWsMap[w.id];
+          if (!oldW) {
+            recordAuditEvent({
+              actionType: 'Create',
+              resource: 'Workspace',
+              resourceId: w.id,
+              summary: `Created workspace "${w.name}" (${w.region}, ${w.status})`,
+              before: null,
+              after: { name: w.name, region: w.region, status: w.status, description: w.description },
+              workspace: { id: w.id, name: w.name }
+            });
+          } else {
+            const diff = computeObjectDiff(oldW, w);
+            if (diff) {
+              const isOnlyStatus = Object.keys(diff.after).length === 1 && Object.prototype.hasOwnProperty.call(diff.after, 'status');
+              recordAuditEvent({
+                actionType: isOnlyStatus ? 'Status Change' : 'Update',
+                resource: 'Workspace',
+                resourceId: w.id,
+                summary: isOnlyStatus
+                  ? `Workspace "${w.name}" status changed from ${diff.before.status} to ${diff.after.status}`
+                  : `Updated workspace "${w.name}" (${Object.keys(diff.after).join(', ')})`,
+                before: diff.before,
+                after: diff.after,
+                workspace: { id: w.id, name: w.name }
+              });
+            }
+          }
+        });
+
+        const nextWsMap = Object.fromEntries(next.wsList.map((w) => [w.id, w]));
+        prev.wsList.forEach((oldW) => {
+          if (!nextWsMap[oldW.id]) {
+            recordAuditEvent({
+              actionType: 'Delete',
+              resource: 'Workspace',
+              resourceId: oldW.id,
+              summary: `Deleted workspace "${oldW.name}" (${oldW.region})`,
+              before: { name: oldW.name, region: oldW.region, status: oldW.status, description: oldW.description },
+              after: null,
+              workspace: { id: oldW.id, name: oldW.name }
+            });
+          }
+        });
+
+        if (prev.activeWorkspaceId !== next.activeWorkspaceId) {
+          recordAuditEvent({
+            actionType: 'Switch',
+            resource: 'Workspace',
+            resourceId: next.workspace.id,
+            summary: `Switched active workspace from "${prev.workspace.name}" to "${next.workspace.name}"`,
+            before: { activeWorkspace: prev.workspace.name, workspaceId: prev.workspace.id },
+            after: { activeWorkspace: next.workspace.name, workspaceId: next.workspace.id },
+            workspace: next.workspace
+          });
+          return; // Skip swapped-context diffs on workspace switch
+        }
+
+        // 2. Members & Invitations
+        const prevTeamMap = Object.fromEntries(prev.team.map((m) => [m.email, m]));
+        const nextTeamMap = Object.fromEntries(next.team.map((m) => [m.email, m]));
+
+        next.team.forEach((m) => {
+          const oldM = prevTeamMap[m.email];
+          if (!oldM) {
+            recordAuditEvent({
+              actionType: 'Invite',
+              resource: 'Invitation',
+              resourceId: m.email,
+              summary: `Invited ${m.name} (${m.email}) with role ${m.role}`,
+              before: null,
+              after: { name: m.name, email: m.email, role: m.role, status: m.status }
+            });
+            return;
+          }
+          if (oldM.role !== m.role) {
+            recordAuditEvent({
+              actionType: 'Role Change',
+              resource: 'Member',
+              resourceId: m.email,
+              summary: `Changed ${m.name}'s role from ${oldM.role} to ${m.role}`,
+              before: { role: oldM.role },
+              after: { role: m.role }
+            });
+          }
+          if (oldM.status !== m.status) {
+            let actType = 'Status Change';
+            let resType = 'Member';
+            let sum = `Changed ${m.name}'s status from ${oldM.status} to ${m.status}`;
+            if (oldM.status === 'Pending' && m.status === 'Active') {
+              actType = 'Invite Accepted';
+              resType = 'Invitation';
+              sum = `${m.name} (${m.email}) accepted ${m.role} invitation`;
+            } else if (oldM.status === 'Pending' && m.status === 'Expired') {
+              actType = 'Invite Expired';
+              resType = 'Invitation';
+              sum = `Invitation expired for ${m.name} (${m.email})`;
+            } else if (oldM.status === 'Expired' && m.status === 'Pending') {
+              actType = 'Invite Renewed';
+              resType = 'Invitation';
+              sum = `Renewed & resent invitation for ${m.name} (${m.email})`;
+            }
+            recordAuditEvent({
+              actionType: actType,
+              resource: resType,
+              resourceId: m.email,
+              summary: sum,
+              before: { status: oldM.status },
+              after: { status: m.status }
+            });
+          } else if (oldM.status === 'Pending' && oldM.inviteToken !== m.inviteToken) {
+            recordAuditEvent({
+              actionType: 'Invite',
+              resource: 'Invitation',
+              resourceId: m.email,
+              summary: `Resent invitation link to ${m.name} (${m.email})`,
+              before: { inviteToken: oldM.inviteToken },
+              after: { inviteToken: m.inviteToken }
+            });
+          }
+        });
+
+        prev.team.forEach((oldM) => {
+          if (!nextTeamMap[oldM.email]) {
+            const wasInvite = oldM.status === 'Pending' || oldM.status === 'Expired';
+            recordAuditEvent({
+              actionType: wasInvite ? 'Revoke' : 'Delete',
+              resource: wasInvite ? 'Invitation' : 'Member',
+              resourceId: oldM.email,
+              summary: wasInvite
+                ? `Revoked ${oldM.status.toLowerCase()} invitation for ${oldM.name} (${oldM.email})`
+                : `Removed member ${oldM.name} (${oldM.email}) from workspace`,
+              before: { name: oldM.name, email: oldM.email, role: oldM.role, status: oldM.status },
+              after: null
+            });
+          }
+        });
+
+        // 3. RBAC Permission Matrix
+        RBAC_ROLES.forEach((role) => {
+          RBAC_MODULES.forEach((mod) => {
+            const oldL = prev.matrix?.[role]?.[mod.id];
+            const newL = next.matrix?.[role]?.[mod.id];
+            if (oldL && newL && oldL !== newL) {
+              recordAuditEvent({
+                actionType: 'Permission Change',
+                resource: 'Permissions',
+                resourceId: `${role}:${mod.id}`,
+                summary: `Updated ${role} access on ${mod.name}: ${oldL} → ${newL}`,
+                before: { [`${role} · ${mod.name}`]: oldL },
+                after: { [`${role} · ${mod.name}`]: newL }
+              });
+            }
+          });
+        });
+
+        // 4. General Settings
+        const genDiff = computeObjectDiff(prev.general, next.general);
+        if (genDiff) {
+          recordAuditEvent({
+            actionType: 'Update',
+            resource: 'General Settings',
+            resourceId: 'general_prefs',
+            summary: `Updated General settings (${Object.keys(genDiff.after).join(', ')})`,
+            before: genDiff.before,
+            after: genDiff.after
+          });
+        }
+
+        // 5. Account Settings & Pause/Reactivate
+        const accDiff = computeObjectDiff(prev.account, next.account);
+        if (accDiff) {
+          const isStatusOnly = Object.keys(accDiff.after).length === 1 && Object.prototype.hasOwnProperty.call(accDiff.after, 'status');
+          recordAuditEvent({
+            actionType: isStatusOnly ? 'Status Change' : 'Update',
+            resource: 'Account',
+            resourceId: 'acc_nxc_8841f',
+            summary: isStatusOnly
+              ? `Account status changed from ${accDiff.before.status} to ${accDiff.after.status}`
+              : `Updated Account preferences (${Object.keys(accDiff.after).join(', ')})`,
+            before: accDiff.before,
+            after: accDiff.after
+          });
+        }
+
+        // 6. User Profile
+        const profDiff = computeObjectDiff(prev.profile, next.profile);
+        if (profDiff) {
+          recordAuditEvent({
+            actionType: 'Update',
+            resource: 'User Profile',
+            resourceId: next.profile.email || 'user_profile',
+            summary: `Updated User Profile (${Object.keys(profDiff.after).join(', ')})`,
+            before: profDiff.before,
+            after: profDiff.after
+          });
+        }
+
+        // 7. Appearance Settings
+        const appDiff = computeObjectDiff(prev.appearance, next.appearance);
+        if (appDiff) {
+          recordAuditEvent({
+            actionType: trigger === 'cfgResetAppearanceBtn' ? 'Reset' : 'Update',
+            resource: 'Appearance',
+            resourceId: 'ui_appearance',
+            summary: trigger === 'cfgResetAppearanceBtn'
+              ? 'Reset Appearance preferences to defaults'
+              : `Updated UI Appearance (${Object.keys(appDiff.after).join(', ')})`,
+            before: appDiff.before,
+            after: appDiff.after
+          });
+        }
+
+        // 8. Workspace Notification Toggles & Legacy API Key
+        if (trigger === 'saveSettingsBtn' || trigger === 'regenApiKeyBtn') {
+          const notifDiff = computeObjectDiff(prev.legacyNotifs, next.legacyNotifs);
+          if (notifDiff) {
+            recordAuditEvent({
+              actionType: 'Update',
+              resource: 'Notification Settings',
+              resourceId: 'ws_notifications',
+              summary: `Updated workspace alert preferences (${Object.keys(notifDiff.after).join(', ')})`,
+              before: notifDiff.before,
+              after: notifDiff.after
+            });
+          }
+          if (prev.legacyApiKeySig !== next.legacyApiKeySig) {
+            recordAuditEvent({
+              actionType: 'Rotate',
+              resource: 'API Key',
+              resourceId: 'ws_primary_key',
+              summary: 'Regenerated workspace primary API key',
+              before: { keyPreview: prev.legacyApiKeyMasked },
+              after: { keyPreview: next.legacyApiKeyMasked }
+            });
+          }
+        }
+
+        // 9. Security Policy & Active Sessions
+        const secDiff = computeObjectDiff(prev.security, next.security);
+        if (secDiff) {
+          recordAuditEvent({
+            actionType: 'Security Policy',
+            resource: 'Security',
+            resourceId: 'sec_policy',
+            summary: `Updated Security policy (${Object.keys(secDiff.after).join(', ')})`,
+            before: secDiff.before,
+            after: secDiff.after
+          });
+        }
+        const nextSesIds = new Set(next.sessions.map((s) => s.id));
+        const revokedSessions = prev.sessions.filter((s) => !nextSesIds.has(s.id));
+        if (revokedSessions.length) {
+          recordAuditEvent({
+            actionType: 'Revoke',
+            resource: 'Security Session',
+            resourceId: revokedSessions.map((s) => s.id).join(', '),
+            summary: revokedSessions.length === 1
+              ? `Revoked session "${revokedSessions[0].device}" (${revokedSessions[0].location})`
+              : `Revoked ${revokedSessions.length} active device sessions`,
+            before: { revokedSessions: revokedSessions.map((s) => `${s.device} (${s.location})`), totalSessions: prev.sessions.length },
+            after: { totalSessions: next.sessions.length }
+          });
+        }
+
+        // 10. API Key Registry
+        const prevKeyMap = Object.fromEntries(prev.apiKeys.map((k) => [k.id, k]));
+        const nextKeyMap = Object.fromEntries(next.apiKeys.map((k) => [k.id, k]));
+
+        next.apiKeys.forEach((k) => {
+          const oldK = prevKeyMap[k.id];
+          if (!oldK) {
+            recordAuditEvent({
+              actionType: 'Create',
+              resource: 'API Key',
+              resourceId: k.id,
+              summary: `Created ${k.env} API key "${k.name}"`,
+              before: null,
+              after: { id: k.id, name: k.name, env: k.env, scopes: k.scopes, status: k.status }
+            });
+          } else if (oldK.status !== k.status) {
+            recordAuditEvent({
+              actionType: 'Revoke',
+              resource: 'API Key',
+              resourceId: k.id,
+              summary: `Revoked API key "${k.name}" (${k.env})`,
+              before: { status: oldK.status },
+              after: { status: k.status }
+            });
+          } else if (oldK.keySig !== k.keySig) {
+            recordAuditEvent({
+              actionType: 'Rotate',
+              resource: 'API Key',
+              resourceId: k.id,
+              summary: `Rotated secret for API key "${k.name}"`,
+              before: { maskedKey: oldK.maskedKey },
+              after: { maskedKey: k.maskedKey }
+            });
+          }
+        });
+
+        prev.apiKeys.forEach((oldK) => {
+          if (!nextKeyMap[oldK.id]) {
+            recordAuditEvent({
+              actionType: 'Delete',
+              resource: 'API Key',
+              resourceId: oldK.id,
+              summary: `Deleted revoked API key "${oldK.name}"`,
+              before: { id: oldK.id, name: oldK.name, env: oldK.env, status: oldK.status },
+              after: null
+            });
+          }
+        });
+
+        // 11. Operational Governance (Incidents, Manual Infra Lifecycle, AI Models & Providers)
+        const prevIncMap = Object.fromEntries(prev.incidents.map((i) => [i.id, i]));
+        next.incidents.forEach((inc) => {
+          const oldI = prevIncMap[inc.id];
+          if (!oldI) {
+            recordAuditEvent({
+              actionType: 'Create',
+              resource: 'Incident',
+              resourceId: inc.id,
+              summary: `Created ${inc.severity} incident "${inc.title}"`,
+              before: null,
+              after: { id: inc.id, title: inc.title, severity: inc.severity, status: inc.status, serviceId: inc.serviceId }
+            });
+          } else {
+            const diff = computeObjectDiff(
+              { title: oldI.title, severity: oldI.severity, status: oldI.status, serviceId: oldI.serviceId },
+              { title: inc.title, severity: inc.severity, status: inc.status, serviceId: inc.serviceId }
+            );
+            if (diff) {
+              const isStatusOnly = Object.keys(diff.after).length === 1 && Object.prototype.hasOwnProperty.call(diff.after, 'status');
+              recordAuditEvent({
+                actionType: isStatusOnly ? 'Status Change' : 'Update',
+                resource: 'Incident',
+                resourceId: inc.id,
+                summary: isStatusOnly
+                  ? `Incident ${inc.id} status changed: ${diff.before.status} → ${diff.after.status}`
+                  : `Updated incident ${inc.id} (${Object.keys(diff.after).join(', ')})`,
+                before: diff.before,
+                after: diff.after
+              });
+            } else if (inc.timelineLen > oldI.timelineLen) {
+              recordAuditEvent({
+                actionType: 'Update',
+                resource: 'Incident',
+                resourceId: inc.id,
+                summary: `Posted investigation timeline update on ${inc.id}`,
+                before: { timelineEvents: oldI.timelineLen },
+                after: { timelineEvents: inc.timelineLen }
+              });
+            }
+          }
+        });
+
+        if (trigger === 'infraLifecycleControls') {
+          const prevInfraMap = Object.fromEntries(prev.infra.map((s) => [s.id, s]));
+          next.infra.forEach((s) => {
+            const oldS = prevInfraMap[s.id];
+            if (oldS && oldS.status !== s.status) {
+              recordAuditEvent({
+                actionType: 'Status Change',
+                resource: 'Infrastructure',
+                resourceId: s.id,
+                summary: `Manual status change on ${s.name}: ${oldS.status} → ${s.status}`,
+                before: { status: oldS.status },
+                after: { status: s.status }
+              });
+            }
+          });
+        }
+
+        const prevAiMap = Object.fromEntries(prev.aiModels.map((m) => [m.id, m]));
+        const nextAiMap = Object.fromEntries(next.aiModels.map((m) => [m.id, m]));
+        next.aiModels.forEach((m) => {
+          const oldM = prevAiMap[m.id];
+          if (!oldM) {
+            recordAuditEvent({
+              actionType: 'Create',
+              resource: 'AI Model',
+              resourceId: m.id,
+              summary: `Registered AI model "${m.name}" (${m.deployment}, ${m.status})`,
+              before: null,
+              after: { id: m.id, name: m.name, status: m.status, deployment: m.deployment, strategy: m.strategy }
+            });
+            return;
+          }
+          const diff = computeObjectDiff(
+            { status: oldM.status, deployment: oldM.deployment, strategy: oldM.strategy },
+            { status: m.status, deployment: m.deployment, strategy: m.strategy }
+          );
+          if (diff) {
+            const isStatusOnly = Object.keys(diff.after).length === 1 && Object.prototype.hasOwnProperty.call(diff.after, 'status');
+            recordAuditEvent({
+              actionType: isStatusOnly ? 'Status Change' : 'Update',
+              resource: 'AI Model',
+              resourceId: m.id,
+              summary: isStatusOnly
+                ? `${m.name} set to ${diff.after.status}`
+                : `Updated ${m.name} config (${Object.keys(diff.after).join(', ')})`,
+              before: diff.before,
+              after: diff.after
+            });
+          }
+        });
+        prev.aiModels.forEach((oldM) => {
+          if (!nextAiMap[oldM.id]) {
+            recordAuditEvent({
+              actionType: 'Delete',
+              resource: 'AI Model',
+              resourceId: oldM.id,
+              summary: `Removed AI model "${oldM.name}" (${oldM.id})`,
+              before: { id: oldM.id, name: oldM.name, status: oldM.status, deployment: oldM.deployment, strategy: oldM.strategy },
+              after: null
+            });
+          }
+        });
+
+        Object.keys(next.providers).forEach((prov) => {
+          if (prev.providers[prov] !== next.providers[prov]) {
+            recordAuditEvent({
+              actionType: 'Status Change',
+              resource: 'AI Provider',
+              resourceId: prov,
+              summary: `AI Provider "${prov}" status changed: ${prev.providers[prov]} → ${next.providers[prov]}`,
+              before: { status: prev.providers[prov] },
+              after: { status: next.providers[prov] }
+            });
+          }
+        });
+      }
+
+      function scheduleAuditCapture(e) {
+        if (pendingAuditScheduled) return;
+        const target = e.target;
+        if (!target || typeof target.closest !== 'function') return;
+        if (target.closest('#page-audit, #auditDetailModal')) return;
+
+        const btn = target.closest('button, form, [id]');
+        pendingAuditTrigger = target.closest('#infraLifecycleControls')
+          ? 'infraLifecycleControls'
+          : (btn?.id || '');
+        pendingAuditScheduled = true;
+        setTimeout(processAuditDiff, 0);
+      }
+
+      document.addEventListener('click', scheduleAuditCapture, true);
+      document.addEventListener('submit', scheduleAuditCapture, true);
+      document.addEventListener('change', scheduleAuditCapture, true);
+
+      // --- AUDIT TRAIL INTERACTIVE CONTROLS ---
+      ['auditSearchInput', 'auditActionFilter', 'auditResourceFilter', 'auditActorFilter', 'auditWorkspaceFilter'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const onChange = () => { auditCurrentPage = 1; renderAuditTrail(); };
+        el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', onChange);
+      });
+
+      ['auditDateFrom', 'auditDateTo'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const onDate = () => { auditCurrentPage = 1; renderAuditTrail(); };
+        el.addEventListener('change', onDate);
+        el.addEventListener('input', onDate);
+      });
+
+      document.getElementById('auditResetFiltersBtn')?.addEventListener('click', () => {
+        document.getElementById('auditSearchInput').value = '';
+        document.getElementById('auditActionFilter').value = 'all';
+        document.getElementById('auditResourceFilter').value = 'all';
+        document.getElementById('auditActorFilter').value = 'all';
+        document.getElementById('auditWorkspaceFilter').value = 'all';
+        document.getElementById('auditDateFrom').value = '';
+        document.getElementById('auditDateTo').value = '';
+        auditCurrentPage = 1;
+        renderAuditTrail();
+        showToast('Audit filters reset');
+      });
+
+      document.getElementById('auditPageSizeSelect')?.addEventListener('change', (e) => {
+        auditPageSize = Number(e.target.value) || 10;
+        auditCurrentPage = 1;
+        renderAuditTrail();
+      });
+      document.getElementById('auditPrevPageBtn')?.addEventListener('click', () => {
+        if (auditCurrentPage > 1) { auditCurrentPage--; renderAuditTrail(); }
+      });
+      document.getElementById('auditNextPageBtn')?.addEventListener('click', () => {
+        const totalPages = Math.max(1, Math.ceil(filteredAuditLogs.length / auditPageSize));
+        if (auditCurrentPage < totalPages) { auditCurrentPage++; renderAuditTrail(); }
+      });
+
+      // Column Sorting
+      document.querySelectorAll('th.audit-sortable').forEach((th) => {
+        const triggerSort = () => {
+          const k = th.dataset.auditSort;
+          if (auditSortKey === k) auditSortDir = auditSortDir === 'asc' ? 'desc' : 'asc';
+          else { auditSortKey = k; auditSortDir = k === 'timestamp' ? 'desc' : 'asc'; }
+          document.querySelectorAll('th.audit-sortable').forEach((el) => {
+            el.setAttribute('aria-sort', 'none');
+            const ind = el.querySelector('.audit-sort-indicator');
+            if (ind) ind.textContent = '↕';
+          });
+          th.setAttribute('aria-sort', auditSortDir === 'asc' ? 'ascending' : 'descending');
+          const activeInd = th.querySelector('.audit-sort-indicator');
+          if (activeInd) activeInd.textContent = auditSortDir === 'asc' ? '↑' : '↓';
+          auditCurrentPage = 1;
+          renderAuditTrail();
+        };
+        th.addEventListener('click', triggerSort);
+        th.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            triggerSort();
+          }
+        });
+      });
+
+      // Row click + Keyboard open Audit Detail Modal
+      const auditTbodyEl = document.getElementById('auditTableBody');
+      auditTbodyEl?.addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-audit-id]');
+        if (row) openAuditDetailModal(row.dataset.auditId);
+      });
+      auditTbodyEl?.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest('tr[data-audit-id]');
+        if (!row) return;
+        e.preventDefault();
+        openAuditDetailModal(row.dataset.auditId);
+      });
+
+      // Audit Detail Modal Accessibility (Scrollable Focus Trap + Reliable Focus Restore)
+      let lastAuditOpenedId = null;
+      const auditModalEl = document.getElementById('auditDetailModal');
+      if (auditModalEl) {
+        const dialogBox = auditModalEl.querySelector(':scope > div');
+        if (dialogBox && !dialogBox.hasAttribute('tabindex')) {
+          dialogBox.setAttribute('tabindex', '0');
+        }
+        auditModalEl.addEventListener('click', (e) => {
+          if (e.target === auditModalEl) closeModal('auditDetailModal');
+        });
+      }
+      const _auditOrigOpenDetail = openAuditDetailModal;
+      openAuditDetailModal = function (auditId) {
+        lastAuditOpenedId = auditId;
+        _auditOrigOpenDetail.apply(this, arguments);
+      };
+      const _auditOrigCloseModal = closeModal;
+      closeModal = function (id) {
+        const restoreId = id === 'auditDetailModal' ? lastAuditOpenedId : null;
+        _auditOrigCloseModal.apply(this, arguments);
+        if (restoreId && (!document.activeElement || document.activeElement === document.body)) {
+          const row = Array.from(document.querySelectorAll('#auditTableBody tr[data-audit-id]'))
+            .find((r) => r.dataset.auditId === restoreId);
+          (row || document.getElementById('auditSearchInput'))?.focus();
+        }
+      };
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && auditModalEl && !auditModalEl.classList.contains('hidden')) {
+          closeModal('auditDetailModal');
+        }
+      });
+
+      // Export CSV & JSON
+      document.getElementById('exportAuditCSV')?.addEventListener('click', () => {
+        if (!filteredAuditLogs.length) {
+          showToast('No matching audit records to export', 'error');
+          return;
+        }
+        const headers = ['Event ID', 'Timestamp', 'Actor', 'Role', 'Email', 'Action Type', 'Resource', 'Resource ID', 'Workspace', 'Summary', 'Before', 'After'];
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = filteredAuditLogs.map((ev) => [
+          ev.id,
+          ev.timestamp,
+          ev.actor.name,
+          ev.actor.role,
+          ev.actor.email,
+          ev.actionType,
+          ev.resource,
+          ev.resourceId,
+          ev.workspace.name,
+          ev.summary,
+          ev.before === null ? '' : JSON.stringify(ev.before),
+          ev.after === null ? '' : JSON.stringify(ev.after)
+        ].map(esc).join(','));
+        const csv = [headers.map(esc).join(','), ...rows].join('\r\n');
+        downloadApiFile(csv, 'text/csv;charset=utf-8;', `nexus-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`);
+        showToast(`Exported ${filteredAuditLogs.length} audit records as CSV`);
+      });
+
+      document.getElementById('exportAuditJSON')?.addEventListener('click', () => {
+        if (!filteredAuditLogs.length) {
+          showToast('No matching audit records to export', 'error');
+          return;
+        }
+        downloadApiFile(
+          JSON.stringify(filteredAuditLogs, null, 2),
+          'application/json;charset=utf-8;',
+          `nexus-audit-trail-${new Date().toISOString().slice(0, 10)}.json`
+        );
+        showToast(`Exported ${filteredAuditLogs.length} audit records as JSON`);
+      });
+
+      // 2-Step Safe Reset Audit Data (blocked when Account is Paused)
+      const auditResetBtnEl = document.getElementById('auditResetDataBtn');
+      function disarmAuditReset() {
+        auditResetArmed = false;
+        clearTimeout(auditResetTimer);
+        if (auditResetBtnEl) {
+          auditResetBtnEl.textContent = '↺ Reset Audit Data';
+          auditResetBtnEl.className = 'px-2 py-0.5 rounded-full bg-nexus-raised hover:bg-[#1d293a] border border-nexus-border hover:border-nexus-accent/50 text-[10px] font-semibold text-nexus-muted hover:text-nexus-accent transition';
+        }
+      }
+      auditResetBtnEl?.addEventListener('click', () => {
+        if (cfgState.account.status === 'Paused') {
+          showToast('Account is paused — reactivate your account to reset audit data', 'error');
+          return;
+        }
+        if (!auditResetArmed) {
+          auditResetArmed = true;
+          auditResetBtnEl.textContent = '⚠ Confirm Reset?';
+          auditResetBtnEl.className = 'px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-[10px] font-bold text-nexus-danger transition';
+          showToast('Tap "Confirm Reset?" within 4s to reset audit trail');
+          clearTimeout(auditResetTimer);
+          auditResetTimer = setTimeout(disarmAuditReset, 4000);
+          return;
+        }
+        disarmAuditReset();
+        restoreDefaultAuditLogs();
+        auditCurrentPage = 1;
+        renderAuditTrail();
+        showToast('Audit trail restored to default records');
+      });
+
+      // Keep Audit timestamps synced when General Settings Date/Timezone changes
+      const _auditOrigRefreshDates = refreshAllDateFormattedViews;
+      refreshAllDateFormattedViews = function () {
+        _auditOrigRefreshDates.apply(this, arguments);
+        renderAuditTrail();
+      };
+
+      // Initialize Audit Trail Module
+      loadAuditLogsFromStorage();
+      renderAuditTrail();
+      lastAuditBaseline = takeAuditSnapshot();
+
+      // -------------------------------------------------------------------
+      // 16. MODULAR EXTENSION BRIDGE (window.NexusCore)
+      // -------------------------------------------------------------------
+      const extListeners = {};
+      function emitExtEvent(name, detail) {
+        (extListeners[name] || []).forEach((fn) => {
+          try { fn(detail); } catch (err) {}
+        });
+      }
+
+      const _bridgeOrigRefreshDates = refreshAllDateFormattedViews;
+      refreshAllDateFormattedViews = function () {
+        _bridgeOrigRefreshDates.apply(this, arguments);
+        emitExtEvent('datesChanged');
+      };
+
+      const _bridgeOrigApplyWsCtx = applyWorkspaceContext;
+      applyWorkspaceContext = function (ws) {
+        _bridgeOrigApplyWsCtx.apply(this, arguments);
+        emitExtEvent('workspaceChanged', ws);
+      };
+
+      const _bridgeOrigRecordAudit = recordAuditEvent;
+      recordAuditEvent = function (payload) {
+        const entry = _bridgeOrigRecordAudit.apply(this, arguments);
+        emitExtEvent('auditRecorded', entry);
+        return entry;
+      };
+
+      window.NexusCore = {
+        on(eventName, fn) {
+          if (!extListeners[eventName]) extListeners[eventName] = [];
+          extListeners[eventName].push(fn);
+        },
+        showToast,
+        openModal,
+        closeModal,
+        escapeHtml,
+        goToPage: (pageName, scrollId = null) => jumpToOpsPage(pageName, scrollId),
+        formatDate: (input, mode = 'datetime') => formatWithGeneralPrefs(input, mode),
+        recordAuditEvent: (evt) => recordAuditEvent(evt),
+        syncAuditBaseline: () => { lastAuditBaseline = takeAuditSnapshot(); },
+        getActiveWorkspace: () => getActiveWorkspace(),
+        getActor: () => getCurrentAuditActor(),
+        isAccountPaused: () => cfgState.account.status === 'Paused',
+        getNotifPrefs: () => ({
+          incidentAlerts: Boolean(document.getElementById('toggleIncidentAlerts')?.checked),
+          weeklyDigest: Boolean(document.getElementById('toggleWeeklyDigest')?.checked),
+          modelWarnings: Boolean(document.getElementById('toggleModelWarnings')?.checked),
+          loginAlerts: Boolean(cfgState.account.loginAlerts),
+          maintNotices: Boolean(cfgState.account.maintNotices),
+          recoveryEmail: cfgState.account.recoveryEmail || 'security@northstarlabs.io'
+        }),
+        updateNotifPrefs: (updates) => {
+          if (typeof updates.incidentAlerts === 'boolean') {
+            const el = document.getElementById('toggleIncidentAlerts');
+            if (el) el.checked = updates.incidentAlerts;
+          }
+          if (typeof updates.weeklyDigest === 'boolean') {
+            const el = document.getElementById('toggleWeeklyDigest');
+            if (el) el.checked = updates.weeklyDigest;
+          }
+          if (typeof updates.modelWarnings === 'boolean') {
+            const el = document.getElementById('toggleModelWarnings');
+            if (el) el.checked = updates.modelWarnings;
+          }
+          if (typeof updates.loginAlerts === 'boolean') {
+            cfgState.account.loginAlerts = updates.loginAlerts;
+            const el = document.getElementById('cfgLoginAlertToggle');
+            if (el) el.checked = updates.loginAlerts;
+          }
+          if (typeof updates.maintNotices === 'boolean') {
+            cfgState.account.maintNotices = updates.maintNotices;
+            const el = document.getElementById('cfgMaintNoticeToggle');
+            if (el) el.checked = updates.maintNotices;
+          }
+          saveWorkspaceSettings();
+          saveExtendedSettings();
+          renderAccountNotificationFlowBox();
+          renderOpsConsolidatedView();
+          lastAuditBaseline = takeAuditSnapshot();
+        }
+      };
             
     })();
 
