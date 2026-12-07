@@ -7787,10 +7787,25 @@
       // 16. MODULAR EXTENSION BRIDGE (window.NexusCore)
       // -------------------------------------------------------------------
       const extListeners = {};
+      let isSyncingExtPrefs = false;
+
       function emitExtEvent(name, detail) {
         (extListeners[name] || []).forEach((fn) => {
           try { fn(detail); } catch (err) {}
         });
+      }
+
+      function computeAiHealthAvg() {
+        const active = aiModels.filter((m) => m.status === 'Active');
+        return active.length
+          ? Number((active.reduce((sum, m) => sum + getModelHealthScore(m), 0) / active.length).toFixed(1))
+          : 0;
+      }
+      let lastAiHealthScore = computeAiHealthAvg();
+
+      function emitPrefsChanged() {
+        if (isSyncingExtPrefs || isSwitchingWorkspace || !window.NexusCore) return;
+        emitExtEvent('settingsPrefsChanged', window.NexusCore.getNotifPrefs());
       }
 
       const _bridgeOrigRefreshDates = refreshAllDateFormattedViews;
@@ -7802,7 +7817,9 @@
       const _bridgeOrigApplyWsCtx = applyWorkspaceContext;
       applyWorkspaceContext = function (ws) {
         _bridgeOrigApplyWsCtx.apply(this, arguments);
+        lastAiHealthScore = computeAiHealthAvg();
         emitExtEvent('workspaceChanged', ws);
+        emitPrefsChanged();
       };
 
       const _bridgeOrigRecordAudit = recordAuditEvent;
@@ -7810,6 +7827,51 @@
         const entry = _bridgeOrigRecordAudit.apply(this, arguments);
         emitExtEvent('auditRecorded', entry);
         return entry;
+      };
+
+      const _bridgeOrigInfraTransition = recordInfraTransition;
+      recordInfraTransition = function (s, prevStatus, reason, now) {
+        _bridgeOrigInfraTransition.apply(this, arguments);
+        if (!isSwitchingWorkspace && s && prevStatus !== s.status) {
+          emitExtEvent('infraStatusChanged', {
+            id: s.id,
+            name: s.name,
+            region: s.region,
+            from: prevStatus,
+            to: s.status,
+            reason: reason || '',
+            latencyMs: s.latencyMs,
+            errorRatePct: s.errorRatePct
+          });
+        }
+      };
+
+      const _bridgeOrigUpdateAi = updateAIOverview;
+      updateAIOverview = function () {
+        _bridgeOrigUpdateAi.apply(this, arguments);
+        const nextHealth = computeAiHealthAvg();
+        if (!isSwitchingWorkspace && nextHealth < 90 && lastAiHealthScore >= 90) {
+          emitExtEvent('aiHealthChanged', {
+            prevHealth: lastAiHealthScore,
+            nextHealth,
+            activeCount: aiModels.filter((m) => m.status === 'Active').length
+          });
+        }
+        lastAiHealthScore = nextHealth;
+      };
+
+      const _bridgeOrigSaveWsSettings = saveWorkspaceSettings;
+      saveWorkspaceSettings = function () {
+        const res = _bridgeOrigSaveWsSettings.apply(this, arguments);
+        emitPrefsChanged();
+        return res;
+      };
+
+      const _bridgeOrigSaveExtSettings = saveExtendedSettings;
+      saveExtendedSettings = function () {
+        const res = _bridgeOrigSaveExtSettings.apply(this, arguments);
+        emitPrefsChanged();
+        return res;
       };
 
       window.NexusCore = {
@@ -7821,13 +7883,39 @@
         openModal,
         closeModal,
         escapeHtml,
-        goToPage: (pageName, scrollId = null) => jumpToOpsPage(pageName, scrollId),
+        goToPage: (pageName, scrollId = null) => {
+          const validPages = ['overview', 'analytics', 'data', 'infrastructure', 'ai', 'logs', 'team', 'audit', 'notifications', 'integrations', 'settings'];
+          const safePage = validPages.includes(pageName) ? pageName : 'overview';
+          const btn = Array.from(navButtons).find((b) => b.dataset.page === safePage);
+          if (!btn) return false;
+          navigateTo(safePage, btn);
+          if (scrollId) {
+            setTimeout(() => {
+              const target = document.getElementById(scrollId);
+              if (target) {
+                target.scrollIntoView({
+                  behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                  block: 'start'
+                });
+              }
+            }, 90);
+          }
+          return true;
+        },
         formatDate: (input, mode = 'datetime') => formatWithGeneralPrefs(input, mode),
         recordAuditEvent: (evt) => recordAuditEvent(evt),
         syncAuditBaseline: () => { lastAuditBaseline = takeAuditSnapshot(); },
         getActiveWorkspace: () => getActiveWorkspace(),
         getActor: () => getCurrentAuditActor(),
         isAccountPaused: () => cfgState.account.status === 'Paused',
+        getApiErrorLogs: () => apiLogs.filter((l) => Number(l.status) >= 400).map((l) => ({
+          id: l.id,
+          method: l.method,
+          endpoint: l.endpoint,
+          status: l.status,
+          latency: l.latency,
+          client: l.client
+        })),
         getNotifPrefs: () => ({
           incidentAlerts: Boolean(document.getElementById('toggleIncidentAlerts')?.checked),
           weeklyDigest: Boolean(document.getElementById('toggleWeeklyDigest')?.checked),
@@ -7837,35 +7925,40 @@
           recoveryEmail: cfgState.account.recoveryEmail || 'security@northstarlabs.io'
         }),
         updateNotifPrefs: (updates) => {
-          if (typeof updates.incidentAlerts === 'boolean') {
-            const el = document.getElementById('toggleIncidentAlerts');
-            if (el) el.checked = updates.incidentAlerts;
+          isSyncingExtPrefs = true;
+          try {
+            if (typeof updates.incidentAlerts === 'boolean') {
+              const el = document.getElementById('toggleIncidentAlerts');
+              if (el) el.checked = updates.incidentAlerts;
+            }
+            if (typeof updates.weeklyDigest === 'boolean') {
+              const el = document.getElementById('toggleWeeklyDigest');
+              if (el) el.checked = updates.weeklyDigest;
+            }
+            if (typeof updates.modelWarnings === 'boolean') {
+              const el = document.getElementById('toggleModelWarnings');
+              if (el) el.checked = updates.modelWarnings;
+            }
+            if (typeof updates.loginAlerts === 'boolean') {
+              cfgState.account.loginAlerts = updates.loginAlerts;
+              const el = document.getElementById('cfgLoginAlertToggle');
+              if (el) el.checked = updates.loginAlerts;
+            }
+            if (typeof updates.maintNotices === 'boolean') {
+              cfgState.account.maintNotices = updates.maintNotices;
+              const el = document.getElementById('cfgMaintNoticeToggle');
+              if (el) el.checked = updates.maintNotices;
+            }
+            saveWorkspaceSettings();
+            saveExtendedSettings();
+            renderAccountNotificationFlowBox();
+            renderOpsConsolidatedView();
+            lastAuditBaseline = takeAuditSnapshot();
+          } finally {
+            isSyncingExtPrefs = false;
           }
-          if (typeof updates.weeklyDigest === 'boolean') {
-            const el = document.getElementById('toggleWeeklyDigest');
-            if (el) el.checked = updates.weeklyDigest;
-          }
-          if (typeof updates.modelWarnings === 'boolean') {
-            const el = document.getElementById('toggleModelWarnings');
-            if (el) el.checked = updates.modelWarnings;
-          }
-          if (typeof updates.loginAlerts === 'boolean') {
-            cfgState.account.loginAlerts = updates.loginAlerts;
-            const el = document.getElementById('cfgLoginAlertToggle');
-            if (el) el.checked = updates.loginAlerts;
-          }
-          if (typeof updates.maintNotices === 'boolean') {
-            cfgState.account.maintNotices = updates.maintNotices;
-            const el = document.getElementById('cfgMaintNoticeToggle');
-            if (el) el.checked = updates.maintNotices;
-          }
-          saveWorkspaceSettings();
-          saveExtendedSettings();
-          renderAccountNotificationFlowBox();
-          renderOpsConsolidatedView();
-          lastAuditBaseline = takeAuditSnapshot();
         }
       };
-            
+
     })();
 

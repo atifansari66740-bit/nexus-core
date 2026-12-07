@@ -3,13 +3,13 @@
 (function () {
   'use strict';
 
-  const NC = window.NexusCore;
-  if (!NC) return;
+  let NC = window.NexusCore || null;
 
   const STORAGE_KEY = 'nexusCoreNotifications_v1';
   const MAX_ITEMS = 150;
   const CATEGORIES = ['System', 'Incident', 'API', 'AI Model'];
   const SEVERITIES = ['Critical', 'Warning', 'Info', 'Success'];
+  const VALID_PAGES = ['overview', 'analytics', 'data', 'infrastructure', 'ai', 'logs', 'team', 'audit', 'notifications', 'settings'];
 
   let items = [];
   let seqCounter = 1009;
@@ -169,29 +169,37 @@
         return;
       }
       const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.items)) {
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) {
         restoreDefaults();
         return;
       }
-      const valid = parsed.items
-        .filter((n) => n && typeof n === 'object' && n.id && n.title && !Number.isNaN(new Date(n.timestamp).getTime()))
-        .slice(0, MAX_ITEMS)
-        .map((n) => ({
-          id: String(n.id),
+      const seenIds = new Set();
+      const valid = [];
+      for (const n of parsed.items) {
+        if (!n || typeof n !== 'object') continue;
+        const id = String(n.id || '').trim();
+        const title = String(n.title || '').trim();
+        const dt = new Date(n.timestamp);
+        if (!id || !title || Number.isNaN(dt.getTime()) || seenIds.has(id)) continue;
+        seenIds.add(id);
+        valid.push({
+          id,
           category: CATEGORIES.includes(n.category) ? n.category : 'System',
           severity: SEVERITIES.includes(n.severity) ? n.severity : 'Info',
-          title: String(n.title),
+          title,
           message: String(n.message || ''),
           workspace: {
             id: String(n.workspace?.id || 'ws_northstar_9f42a'),
             name: String(n.workspace?.name || 'Northstar Labs')
           },
           source: String(n.source || 'NEXUS CORE'),
-          targetPage: String(n.targetPage || 'overview'),
-          targetScroll: n.targetScroll ? String(n.targetScroll) : null,
+          targetPage: VALID_PAGES.includes(n.targetPage) ? n.targetPage : 'overview',
+          targetScroll: typeof n.targetScroll === 'string' && n.targetScroll.trim() ? n.targetScroll.trim() : null,
           read: Boolean(n.read),
-          timestamp: new Date(n.timestamp).toISOString()
-        }));
+          timestamp: dt.toISOString()
+        });
+        if (valid.length >= MAX_ITEMS) break;
+      }
 
       if (parsed.items.length > 0 && valid.length === 0) {
         restoreDefaults();
@@ -240,20 +248,24 @@
     source = 'NEXUS CORE',
     targetPage = 'overview',
     targetScroll = null,
-    workspace = null
+    workspace = null,
+    isApiError = false
   }) {
-    if (!prefs.categories[category]) return null;
+    const safeCat = CATEGORIES.includes(category) ? category : 'System';
+    if (!prefs.categories[safeCat]) return null;
+    if (isApiError && !prefs.apiErrorAlerts) return null;
+
     const ws = workspace || NC.getActiveWorkspace();
     const entry = {
       id: nextId(),
-      category: CATEGORIES.includes(category) ? category : 'System',
+      category: safeCat,
       severity: SEVERITIES.includes(severity) ? severity : 'Info',
       title: String(title || 'Platform notification'),
       message: String(message || ''),
       workspace: { id: ws?.id || 'ws_northstar_9f42a', name: ws?.name || 'Northstar Labs' },
       source: String(source),
-      targetPage,
-      targetScroll,
+      targetPage: VALID_PAGES.includes(targetPage) ? targetPage : 'overview',
+      targetScroll: typeof targetScroll === 'string' && targetScroll.trim() ? targetScroll.trim() : null,
       read: false,
       timestamp: new Date().toISOString()
     };
@@ -394,32 +406,44 @@
           <div class="pb-4 mb-4 border-b border-nexus-border">
             <span class="text-[10px] font-bold tracking-[2px] text-nexus-accent uppercase">PREFERENCES</span>
             <h2 class="font-display font-bold text-base text-nexus-text mt-1">Notification Preferences</h2>
-            <p class="text-xs text-nexus-muted mt-0.5">Choose which categories enter your inbox. Synced live with Settings.</p>
+            <p class="text-xs text-nexus-muted mt-0.5">Choose inbox categories and simulated alert routing. Synced live with Settings.</p>
           </div>
 
           <form id="notifPrefsForm" class="space-y-4">
-            <div class="space-y-3 text-xs">
+            <div class="space-y-2.5 text-xs">
               <div class="text-[10px] font-bold tracking-wider uppercase text-nexus-muted">INBOX CATEGORIES</div>
               <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-nexus-raised border border-nexus-border cursor-pointer">
-                <span><strong class="block text-nexus-text">System Notifications</strong><span class="text-[11px] text-nexus-muted">Security, workspace &amp; maintenance</span></span>
+                <span class="min-w-0"><strong class="block text-nexus-text">System Notifications</strong><span class="text-[11px] text-nexus-muted">Security, workspace &amp; maintenance</span></span>
                 <input id="prefCatSystem" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
               </label>
               <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-nexus-raised border border-nexus-border cursor-pointer">
-                <span><strong class="block text-nexus-text">Incident Notifications</strong><span class="text-[11px] text-nexus-muted">Outages, SLA &amp; workflow updates</span></span>
+                <span class="min-w-0"><strong class="block text-nexus-text">Incident Notifications</strong><span class="text-[11px] text-nexus-muted">Outages, SLA &amp; workflow updates</span></span>
                 <input id="prefCatIncident" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
               </label>
               <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-nexus-raised border border-nexus-border cursor-pointer">
-                <span><strong class="block text-nexus-text">API Notifications</strong><span class="text-[11px] text-nexus-muted">Rate limits, 5xx errors &amp; key actions</span></span>
+                <span class="min-w-0"><strong class="block text-nexus-text">API Notifications</strong><span class="text-[11px] text-nexus-muted">API keys &amp; gateway activity</span></span>
                 <input id="prefCatApi" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
               </label>
               <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-nexus-raised border border-nexus-border cursor-pointer">
-                <span><strong class="block text-nexus-text">AI Model Notifications</strong><span class="text-[11px] text-nexus-muted">Model health, providers &amp; deployments</span></span>
+                <span class="min-w-0"><strong class="block text-nexus-text">AI Model Notifications</strong><span class="text-[11px] text-nexus-muted">Model health, providers &amp; deployments</span></span>
                 <input id="prefCatAi" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
+              </label>
+              <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-nexus-raised border border-nexus-border cursor-pointer">
+                <span class="min-w-0"><strong class="block text-nexus-text">API Error Alerts (4xx / 5xx)</strong><span class="text-[11px] text-nexus-muted">Rate limits, timeouts &amp; server errors</span></span>
+                <input id="prefApiErrorAlerts" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
               </label>
             </div>
 
-            <div class="pt-3 border-t border-nexus-border/70 space-y-2.5 text-xs">
-              <div class="text-[10px] font-bold tracking-wider uppercase text-nexus-muted">EMAIL &amp; ROUTING (SYNCED WITH SETTINGS)</div>
+            <div class="pt-3 border-t border-nexus-border/70 space-y-2 text-xs">
+              <div class="text-[10px] font-bold tracking-wider uppercase text-nexus-muted">SETTINGS ALERTS &amp; SIMULATED ROUTING</div>
+              <label class="flex items-center justify-between gap-3 cursor-pointer py-1">
+                <span class="text-nexus-text">Incident Alerts (Workspace)</span>
+                <input id="prefSyncIncident" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
+              </label>
+              <label class="flex items-center justify-between gap-3 cursor-pointer py-1">
+                <span class="text-nexus-text">Model Health Warnings</span>
+                <input id="prefSyncModelWarn" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
+              </label>
               <label class="flex items-center justify-between gap-3 cursor-pointer py-1">
                 <span class="text-nexus-text">New Device Login Alerts</span>
                 <input id="prefSyncLogin" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
@@ -432,7 +456,7 @@
                 <span class="text-nexus-text">Weekly Intelligence Digest</span>
                 <input id="prefSyncDigest" type="checkbox" class="accent-[#53e5c2] w-4 h-4 shrink-0" />
               </label>
-              <p id="notifPrefEmailNote" class="text-[10px] font-mono text-nexus-muted pt-1"></p>
+              <p id="notifPrefEmailNote" class="text-[10px] font-mono text-nexus-muted pt-1 leading-relaxed break-words"></p>
             </div>
 
             <button type="submit" class="w-full h-10 rounded-xl bg-nexus-accent hover:brightness-110 text-[#06201b] font-bold text-xs transition">Save Preferences</button>
@@ -508,9 +532,14 @@
   function closeNotifModal() {
     const restoreId = lastOpenedNotifId;
     NC.closeModal('notifDetailModal');
-    if (restoreId && (!document.activeElement || document.activeElement === document.body)) {
-      const card = document.querySelector(`#notifListContainer [data-notif-open="${CSS.escape(restoreId)}"]`);
-      (card || document.getElementById('notifSearchInput'))?.focus();
+    if (restoreId) {
+      const exactBtn = Array.from(document.querySelectorAll('#notifListContainer [data-notif-open]'))
+        .find((el) => el.dataset.notifOpen === restoreId);
+      const fallback = exactBtn
+        || document.querySelector('#notifListContainer [data-notif-open]')
+        || document.getElementById('notifSearchInput')
+        || document.getElementById('topbarNotifBtn');
+      fallback?.focus();
     }
   }
 
@@ -543,7 +572,7 @@
     toggleBtn.dataset.id = n.id;
     document.getElementById('notifModalDeleteBtn').dataset.id = n.id;
     const openBtn = document.getElementById('notifModalOpenSourceBtn');
-    openBtn.dataset.page = n.targetPage || 'overview';
+    openBtn.dataset.page = VALID_PAGES.includes(n.targetPage) ? n.targetPage : 'overview';
     openBtn.dataset.scroll = n.targetScroll || '';
 
     NC.openModal('notifDetailModal');
@@ -553,14 +582,19 @@
     const synced = NC.getNotifPrefs();
     const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
     setChk('prefCatSystem', prefs.categories.System);
-    setChk('prefCatIncident', prefs.categories.Incident && synced.incidentAlerts);
+    setChk('prefCatIncident', prefs.categories.Incident);
     setChk('prefCatApi', prefs.categories.API);
     setChk('prefCatAi', prefs.categories['AI Model']);
+    setChk('prefApiErrorAlerts', prefs.apiErrorAlerts);
+    setChk('prefSyncIncident', synced.incidentAlerts);
+    setChk('prefSyncModelWarn', synced.modelWarnings);
     setChk('prefSyncLogin', synced.loginAlerts);
     setChk('prefSyncMaint', synced.maintNotices);
     setChk('prefSyncDigest', synced.weeklyDigest);
     const note = document.getElementById('notifPrefEmailNote');
-    if (note) note.textContent = `Delivery email: ${synced.recoveryEmail}`;
+    if (note) {
+      note.textContent = `Simulated target: ${synced.recoveryEmail} · Local preview only (no real email sent until Phase 6).`;
+    }
   }
 
   function renderAll() {
@@ -782,21 +816,39 @@
       NC.showToast(`Marked ${changed} notifications as read`);
     });
 
-    // Simulate Live Alert (cycles across all 4 categories)
+    // Simulate Live Alert (cycles across all 4 categories + real API error log metadata)
     let simIdx = 0;
-    const simTemplates = [
-      { category: 'Incident', severity: 'Critical', title: 'Simulated cluster latency spike on EU-West', message: 'Synthetic probe detected response latency crossing 195 ms on Inference Cluster EU-West.', source: 'Infrastructure · Probe', targetPage: 'infrastructure', targetScroll: 'infraServiceDetails' },
-      { category: 'API', severity: 'Warning', title: 'Simulated API 429 burst warning on /v1/inference/chat', message: 'Workspace client sdk-node-2.4 reached 92% of minute quota.', source: 'API Gateway', targetPage: 'logs', targetScroll: null },
-      { category: 'AI Model', severity: 'Info', title: 'Simulated AI model health check: Claude Reasoning nominal', message: 'Model health score verified at 99.1% with 215 ms average latency.', source: 'AI Intelligence · NXC-MOD-003', targetPage: 'ai', targetScroll: null },
-      { category: 'System', severity: 'Success', title: 'Simulated workspace backup snapshot completed', message: 'Configuration and audit trail snapshot verified in regional storage.', source: 'System Operations', targetPage: 'audit', targetScroll: null }
-    ];
     document.getElementById('notifSimulateBtn')?.addEventListener('click', () => {
       if (guardPaused()) return;
+      const errLogs = NC.getApiErrorLogs ? NC.getApiErrorLogs() : [];
+      const sampleErr = errLogs.length ? errLogs[simIdx % errLogs.length] : null;
+      const simTemplates = [
+        { category: 'Incident', severity: 'Critical', title: 'Simulated cluster latency spike on EU-West', message: 'Synthetic probe detected response latency crossing 195 ms on Inference Cluster EU-West.', source: 'Infrastructure · Probe', targetPage: 'infrastructure', targetScroll: 'infraServiceDetails' },
+        {
+          category: 'API',
+          severity: sampleErr && sampleErr.status >= 500 ? 'Critical' : 'Warning',
+          isApiError: true,
+          title: sampleErr ? `API Error HTTP ${sampleErr.status} on ${sampleErr.endpoint}` : 'Simulated API 429 burst warning on /v1/inference/chat',
+          message: sampleErr
+            ? `Recorded ${sampleErr.method} ${sampleErr.endpoint} failed with HTTP ${sampleErr.status} (${sampleErr.latency} ms · Client: ${sampleErr.client}).`
+            : 'Workspace client sdk-node-2.4 reached 92% of minute quota.',
+          source: sampleErr ? `API Gateway · ${sampleErr.id}` : 'API Gateway',
+          targetPage: 'logs',
+          targetScroll: null
+        },
+        { category: 'AI Model', severity: 'Info', title: 'Simulated AI model health check: Claude Reasoning nominal', message: 'Model health score verified at 99.1% with 215 ms average latency.', source: 'AI Intelligence · NXC-MOD-003', targetPage: 'ai', targetScroll: null },
+        { category: 'System', severity: 'Success', title: 'Simulated workspace backup snapshot completed', message: 'Configuration and audit trail snapshot verified in local browser storage.', source: 'System Operations', targetPage: 'audit', targetScroll: null }
+      ];
       const tpl = simTemplates[simIdx % simTemplates.length];
       simIdx++;
       const created = pushNotification(tpl);
-      if (created) NC.showToast(`New ${tpl.category} notification received`);
-      else NC.showToast(`${tpl.category} category is muted in Preferences`, 'error');
+      if (created) {
+        NC.showToast(`New ${tpl.category} notification received`);
+      } else if (tpl.isApiError && prefs.categories.API && !prefs.apiErrorAlerts) {
+        NC.showToast('API Error Alerts (4xx/5xx) are turned OFF in Preferences', 'error');
+      } else {
+        NC.showToast(`${tpl.category} category is muted in Preferences`, 'error');
+      }
     });
 
     // 2-Step Safe Reset Inbox
@@ -827,28 +879,38 @@
       NC.showToast('Notifications restored to defaults');
     });
 
-    // Save Notification Preferences (Synced with Settings + Audit Trail)
+    // Save Notification Preferences (2-Way Synced with Settings + Audit Trail)
     document.getElementById('notifPrefsForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       if (guardPaused()) return;
+      const prevSynced = NC.getNotifPrefs();
       const prevSnapshot = {
         ...prefs.categories,
-        ...NC.getNotifPrefs()
+        apiErrorAlerts: prefs.apiErrorAlerts,
+        incidentAlerts: prevSynced.incidentAlerts,
+        modelWarnings: prevSynced.modelWarnings,
+        loginAlerts: prevSynced.loginAlerts,
+        maintNotices: prevSynced.maintNotices,
+        weeklyDigest: prevSynced.weeklyDigest
       };
+
       const nextCats = {
         System: Boolean(document.getElementById('prefCatSystem')?.checked),
         Incident: Boolean(document.getElementById('prefCatIncident')?.checked),
         API: Boolean(document.getElementById('prefCatApi')?.checked),
         'AI Model': Boolean(document.getElementById('prefCatAi')?.checked)
       };
+      const nextApiErr = Boolean(document.getElementById('prefApiErrorAlerts')?.checked);
       const nextSync = {
-        incidentAlerts: nextCats.Incident,
-        modelWarnings: nextCats['AI Model'],
+        incidentAlerts: Boolean(document.getElementById('prefSyncIncident')?.checked),
+        modelWarnings: Boolean(document.getElementById('prefSyncModelWarn')?.checked),
         loginAlerts: Boolean(document.getElementById('prefSyncLogin')?.checked),
         maintNotices: Boolean(document.getElementById('prefSyncMaint')?.checked),
         weeklyDigest: Boolean(document.getElementById('prefSyncDigest')?.checked)
       };
+
       prefs.categories = nextCats;
+      prefs.apiErrorAlerts = nextApiErr;
       saveState();
       NC.updateNotifPrefs(nextSync);
 
@@ -856,33 +918,52 @@
         actionType: 'Update',
         resource: 'Notification Settings',
         resourceId: 'notification_center_prefs',
-        summary: 'Updated Notification Center categories and email routing preferences',
-        before: {
-          System: prevSnapshot.System,
-          Incident: prevSnapshot.Incident,
-          API: prevSnapshot.API,
-          'AI Model': prevSnapshot['AI Model'],
-          loginAlerts: prevSnapshot.loginAlerts,
-          maintNotices: prevSnapshot.maintNotices,
-          weeklyDigest: prevSnapshot.weeklyDigest
-        },
+        summary: 'Updated Notification Center categories, API error alerts, and routing preferences',
+        before: prevSnapshot,
         after: {
           ...nextCats,
-          loginAlerts: nextSync.loginAlerts,
-          maintNotices: nextSync.maintNotices,
-          weeklyDigest: nextSync.weeklyDigest
+          apiErrorAlerts: nextApiErr,
+          ...nextSync
         }
       });
       renderAll();
       NC.showToast('Notification preferences saved');
     });
 
-    // Auto-generate live notifications from Audit Trail events across modules
+    // Live Event 1: Infrastructure Auto & Manual Status Transitions
+    NC.on('infraStatusChanged', (ev) => {
+      if (!ev || !NC.getNotifPrefs().incidentAlerts) return;
+      const sev = ev.to === 'Down' ? 'Critical' : (ev.to === 'Degraded' ? 'Warning' : 'Success');
+      pushNotification({
+        category: 'Incident',
+        severity: sev,
+        title: `${ev.name}: ${ev.from} → ${ev.to}`,
+        message: `${ev.reason || 'Status transition detected'} (${ev.region} · ${ev.latencyMs} ms · ${Number(ev.errorRatePct).toFixed(2)}% err).`,
+        source: `Infrastructure · ${ev.id}`,
+        targetPage: 'infrastructure',
+        targetScroll: 'infraServiceDetails'
+      });
+    });
+
+    // Live Event 2: AI Aggregate Health Drop Warning
+    NC.on('aiHealthChanged', (ev) => {
+      if (!ev || !NC.getNotifPrefs().modelWarnings) return;
+      pushNotification({
+        category: 'AI Model',
+        severity: ev.nextHealth < 75 ? 'Critical' : 'Warning',
+        title: `AI Model aggregate health dropped to ${ev.nextHealth}%`,
+        message: `Aggregate health fell from ${ev.prevHealth}% to ${ev.nextHealth}% across ${ev.activeCount} active models.`,
+        source: 'AI Intelligence · Health Monitor',
+        targetPage: 'ai',
+        targetScroll: null
+      });
+    });
+
+    // Live Event 3: Audit Trail Actions across Workspaces, Incidents, AI, Security & API Keys
     NC.on('auditRecorded', (ev) => {
-      if (!ev || ev.resource === 'Notification Settings') return;
+      if (!ev || ev.resource === 'Notification Settings' || ev.resource === 'Infrastructure') return;
       const map = {
         Incident: { category: 'Incident', severity: ev.actionType === 'Create' ? 'Critical' : 'Warning', page: 'infrastructure', scroll: 'infraIncidentModule' },
-        Infrastructure: { category: 'Incident', severity: 'Warning', page: 'infrastructure', scroll: 'infraServiceDetails' },
         'AI Model': { category: 'AI Model', severity: 'Info', page: 'ai', scroll: null },
         'AI Provider': { category: 'AI Model', severity: 'Warning', page: 'ai', scroll: null },
         'API Key': { category: 'API', severity: ev.actionType === 'Revoke' || ev.actionType === 'Delete' ? 'Warning' : 'Info', page: 'settings', scroll: 'cfgApiConfigSection' },
@@ -907,14 +988,29 @@
       });
     });
 
+    NC.on('settingsPrefsChanged', renderPreferencesUI);
     NC.on('datesChanged', renderAll);
     NC.on('workspaceChanged', renderAll);
   }
 
-  loadState();
-  if (buildShellHTML()) {
-    wireEvents();
-    renderAll();
+  function bootNotifications() {
+    NC = window.NexusCore || null;
+    if (!NC) {
+      console.warn('[Notifications] window.NexusCore not ready — verify script.js loads before notifications.js');
+      return;
+    }
+    loadState();
+    if (buildShellHTML()) {
+      wireEvents();
+      renderAll();
+    }
   }
+
+  if (window.NexusCore) {
+    bootNotifications();
+  } else {
+    document.addEventListener('DOMContentLoaded', bootNotifications, { once: true });
+  }
+        
 })();
 

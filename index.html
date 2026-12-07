@@ -116,6 +116,10 @@
           <span class="nav-icon w-5 text-center text-base">◬</span>
           <span>Notifications</span>
         </button>
+        <button data-page="integrations" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
+          <span class="nav-icon w-5 text-center text-base">⌘</span>
+          <span>Integrations</span>
+        </button>
         <button data-page="settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium transition-all border border-transparent text-slate-400 hover:bg-nexus-raised hover:text-nexus-text">
           <span class="nav-icon w-5 text-center text-base">⚙</span>
           <span>Settings</span>
@@ -2204,6 +2208,7 @@
                     <option value="Infrastructure">Infrastructure</option>
                     <option value="AI Model">AI Model</option>
                     <option value="AI Provider">AI Provider</option>
+                    <option value="Integration">Integration</option>
                   </select>
                 </div>
                 <div>
@@ -2283,6 +2288,10 @@
         <!-- PAGE 7C: NOTIFICATIONS CENTER (RENDERED BY notifications.js) -->
         <section class="page-view" id="page-notifications"></section>
 
+        <!-- PAGE 7D: INTEGRATIONS UI (RENDERED BY integrations.js) -->
+        <section class="page-view" id="page-integrations"></section>
+
+              
         <!-- =============================================================== -->
         <!-- PAGE 8: SETTINGS (NEWLY COMPLETED)                              -->
         <!-- =============================================================== -->
@@ -3193,7 +3202,8 @@
 
   <script src="script.js"></script>
   <script src="notifications.js"></script>
-        
+  <script src="integrations.js"></script>
+
 </body>
 </html>
 
